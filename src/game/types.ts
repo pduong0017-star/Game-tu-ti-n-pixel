@@ -22,7 +22,9 @@ export type PlayableZoneId =
   | 'thanh_van_chau'
   | 'huyen_bang_coc'
   | 'xich_hoa_hoang_mac'
-  | 'van_doc_dam_lay';
+  | 'van_doc_dam_lay'
+  | 'loi_minh_son_mach'
+  | 'u_minh_co_thanh';
 
 export type RegionId =
   | 'ben_linh_chu'
@@ -37,7 +39,13 @@ export type RegionId =
   | 'hoa_than_dan'
   | 'van_doc_cang'
   | 'doc_dam'
-  | 'cuu_u_dan';
+  | 'cuu_u_dan'
+  | 'loi_minh_cang'
+  | 'loi_son'
+  | 'loi_de_dan'
+  | 'u_minh_cang'
+  | 'u_minh_thanh'
+  | 'diem_la_dan';
 
 export type Direction4 = 'down' | 'up' | 'left' | 'right';
 
@@ -69,13 +77,21 @@ export type EnemyKind =
   | 'fire_qilin_boss'
   | 'venom_spider'
   | 'carnivore_flower'
-  | 'poison_serpent_boss';
+  | 'poison_serpent_boss'
+  | 'thunder_ape'
+  | 'thunder_golem'
+  | 'thunder_emperor_boss'
+  | 'ghost_swordsman'
+  | 'ghost_mage'
+  | 'ghost_king_boss';
 
 export type BossEnemyKind =
   | 'world_boss'
   | 'ice_phoenix_boss'
   | 'fire_qilin_boss'
-  | 'poison_serpent_boss';
+  | 'poison_serpent_boss'
+  | 'thunder_emperor_boss'
+  | 'ghost_king_boss';
 
 export type EnemyArchetype = 'melee' | 'ranged' | 'boss';
 
@@ -112,7 +128,15 @@ export type FormationMode = 'tu_linh' | 'tru_tien';
 
 export type UpgradeId = 'flying_sword' | 'qi_meridian' | 'jade_body';
 
-export type AmbientParticleTheme = 'petals' | 'bamboo' | 'embers' | 'snow' | 'sandstorm' | 'poison_mist';
+export type AmbientParticleTheme =
+  | 'petals'
+  | 'bamboo'
+  | 'embers'
+  | 'snow'
+  | 'sandstorm'
+  | 'poison_mist'
+  | 'thunder_clouds'
+  | 'ghost_mist';
 
 export interface Vec2 {
   x: number;
@@ -183,7 +207,17 @@ export type PropKind =
   | 'glowing_mushroom'
   | 'weeping_willow'
   | 'marsh_roots'
-  | 'green_lantern';
+  | 'green_lantern'
+  | 'thunder_temple'
+  | 'lightning_rod'
+  | 'purple_thunder_tree'
+  | 'magnetic_boulder'
+  | 'ghost_city_gate'
+  | 'yama_palace'
+  | 'broken_statue'
+  | 'ghost_lantern'
+  | 'abandoned_house'
+  | 'spider_lily_patch';
 
 export type ResourceNodeKind = 'spirit_herb_node' | 'spirit_ore_node';
 
@@ -285,6 +319,7 @@ export interface RemotePlayerState {
   name: string;
   sectId: SectId;
   realmLevel: number;
+  realmName?: string;
   robeTheme: 'jade' | 'crimson' | 'azure' | 'violet' | 'emerald' | 'amber';
   x: number;
   y: number;

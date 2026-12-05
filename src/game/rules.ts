@@ -397,7 +397,9 @@ export function getEnemyArchetype(kind: EnemyKind): EnemyArchetype {
     kind === 'world_boss' ||
     kind === 'ice_phoenix_boss' ||
     kind === 'fire_qilin_boss' ||
-    kind === 'poison_serpent_boss'
+    kind === 'poison_serpent_boss' ||
+    kind === 'thunder_emperor_boss' ||
+    kind === 'ghost_king_boss'
   ) {
     return 'boss';
   }
@@ -406,7 +408,9 @@ export function getEnemyArchetype(kind: EnemyKind): EnemyArchetype {
     kind === 'snow_sprite' ||
     kind === 'blossom_demon' ||
     kind === 'lava_mage' ||
-    kind === 'carnivore_flower'
+    kind === 'carnivore_flower' ||
+    kind === 'thunder_golem' ||
+    kind === 'ghost_mage'
   ) {
     return 'ranged';
   }
@@ -650,6 +654,90 @@ export function getEnemyStats(kind: EnemyKind): {
         archetype: 'boss',
         preferredRange: 165,
         windupDuration: 1.05,
+      };
+    case 'thunder_ape':
+      return {
+        hp: 430,
+        speed: 152,
+        damage: 42,
+        attackRange: 74,
+        aggroRange: 300,
+        tuViDrop: 84,
+        stoneDrop: 46,
+        radius: 19,
+        archetype: 'melee',
+        preferredRange: 56,
+        windupDuration: 0.34,
+      };
+    case 'thunder_golem':
+      return {
+        hp: 380,
+        speed: 82,
+        damage: 45,
+        attackRange: 290,
+        aggroRange: 335,
+        tuViDrop: 88,
+        stoneDrop: 48,
+        radius: 19,
+        archetype: 'ranged',
+        preferredRange: 220,
+        windupDuration: 0.58,
+      };
+    case 'thunder_emperor_boss':
+      return {
+        hp: 7200,
+        speed: 112,
+        damage: 74,
+        attackRange: 290,
+        aggroRange: 490,
+        tuViDrop: 620,
+        stoneDrop: 380,
+        radius: 38,
+        archetype: 'boss',
+        preferredRange: 175,
+        windupDuration: 1.0,
+      };
+    case 'ghost_swordsman':
+      return {
+        hp: 520,
+        speed: 158,
+        damage: 50,
+        attackRange: 80,
+        aggroRange: 315,
+        tuViDrop: 105,
+        stoneDrop: 58,
+        radius: 18,
+        archetype: 'melee',
+        preferredRange: 60,
+        windupDuration: 0.3,
+      };
+    case 'ghost_mage':
+      return {
+        hp: 460,
+        speed: 90,
+        damage: 52,
+        attackRange: 300,
+        aggroRange: 350,
+        tuViDrop: 112,
+        stoneDrop: 62,
+        radius: 18,
+        archetype: 'ranged',
+        preferredRange: 225,
+        windupDuration: 0.54,
+      };
+    case 'ghost_king_boss':
+      return {
+        hp: 8600,
+        speed: 116,
+        damage: 86,
+        attackRange: 300,
+        aggroRange: 500,
+        tuViDrop: 780,
+        stoneDrop: 480,
+        radius: 38,
+        archetype: 'boss',
+        preferredRange: 170,
+        windupDuration: 1.0,
       };
   }
 }
@@ -1043,7 +1131,9 @@ export function loadSavedProgress(): SavedMmorpgData | null {
     const validZone =
       parsed.zoneId === 'huyen_bang_coc' ||
       parsed.zoneId === 'xich_hoa_hoang_mac' ||
-      parsed.zoneId === 'van_doc_dam_lay'
+      parsed.zoneId === 'van_doc_dam_lay' ||
+      parsed.zoneId === 'loi_minh_son_mach' ||
+      parsed.zoneId === 'u_minh_co_thanh'
         ? parsed.zoneId
         : 'thanh_van_chau';
     const def = createDefaultSave(validSect);

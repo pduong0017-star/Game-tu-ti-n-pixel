@@ -11,7 +11,11 @@ export type WildlifeKind =
   | 'fire_bird'
   | 'fire_lizard'
   | 'spirit_toad'
-  | 'venom_dragonfly';
+  | 'venom_dragonfly'
+  | 'thunder_eagle'
+  | 'thunder_fox'
+  | 'night_crow'
+  | 'ghost_butterfly';
 
 export interface AmbientCritter {
   id: string;
@@ -287,7 +291,7 @@ export class AmbientWildlifeManager {
           orbitRadius: 120,
         });
       });
-    } else {
+    } else if (zoneId === 'van_doc_dam_lay') {
       // Zone 4: Vạn Độc Đầm Lầy — Hopping Cóc Linh (Spirit Toads) & Flitting Chuồn Chuồn Độc (Venom Dragonflies)
       const toadSpots: Array<[number, number]> = [
         [1460, 2470],
@@ -348,6 +352,127 @@ export class AmbientWildlifeManager {
           orbitRadius: 56,
         });
       });
+    } else if (zoneId === 'loi_minh_son_mach') {
+      // Zone 5: Lôi Minh Sơn Mạch — Soaring Lôi Ưng (Thunder Eagles) & Swift Linh Hồ Lôi Điện (Thunder Foxes)
+      const eagleSpots: Array<[number, number]> = [
+        [1520, 2340],
+        [2380, 2140],
+        [3240, 1980],
+        [4120, 2420],
+        [3140, 1240],
+      ];
+      eagleSpots.forEach(([x, y], idx) => {
+        this.critters.push({
+          id: `lm_eagle_${idx}`,
+          kind: 'thunder_eagle',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 58,
+          vy: -14,
+          facingLeft: false,
+          phase: idx * 1.4,
+          state: 'fly',
+          stateTimer: 99,
+          altitude: 62 + (idx % 3) * 14,
+          accentColor: '#38bdf8',
+          orbitRadius: 360,
+        });
+      });
+
+      const foxSpots: Array<[number, number]> = [
+        [1460, 2480],
+        [1840, 2320],
+        [2180, 2440],
+        [2620, 2560],
+        [3080, 2260],
+        [3680, 2460],
+        [4420, 2360],
+        [3160, 1680],
+      ];
+      foxSpots.forEach(([x, y], idx) => {
+        this.critters.push({
+          id: `lm_fox_${idx}`,
+          kind: 'thunder_fox',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 0,
+          vy: 0,
+          facingLeft: idx % 2 === 0,
+          phase: idx * 1.2,
+          state: 'idle',
+          stateTimer: 1.0 + idx * 0.4,
+          altitude: 0,
+          accentColor: '#a78bfa',
+          orbitRadius: 135,
+        });
+      });
+    } else if (zoneId === 'u_minh_co_thanh') {
+      // Zone 6: U Minh Cổ Thành — Perched Quạ Đêm (Night Crows that burst into flight!) & Bướm U Hỏa (Ghost Butterflies)
+      const crowSpots: Array<[number, number]> = [
+        [1470, 2440],
+        [1760, 2420],
+        [2060, 2340],
+        [2320, 2500],
+        [2840, 2380],
+        [3420, 2440],
+        [4240, 2380],
+        [3080, 1660],
+      ];
+      crowSpots.forEach(([x, y], idx) => {
+        this.critters.push({
+          id: `um_crow_${idx}`,
+          kind: 'night_crow',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 0,
+          vy: 0,
+          facingLeft: idx % 2 === 1,
+          phase: idx * 1.5,
+          state: 'idle',
+          stateTimer: 2.2 + idx * 0.6,
+          altitude: 0,
+          accentColor: '#38bdf8',
+          orbitRadius: 210,
+        });
+      });
+
+      // Glowing cyan Ghost Butterflies fluttering around crimson Bỉ Ngạn Hoa along Sông Vong Xuyên
+      const ghostButterflies: Array<[number, number, string]> = [
+        [2580, 2120, '#38bdf8'],
+        [2620, 2460, '#5eead4'],
+        [2580, 2760, '#7dd3fc'],
+        [3080, 2140, '#2dd4bf'],
+        [3090, 2480, '#38bdf8'],
+        [3080, 2780, '#67e8f9'],
+        [1640, 2480, '#5eead4'],
+        [3140, 1520, '#38bdf8'],
+        [4120, 2360, '#2dd4bf'],
+      ];
+      ghostButterflies.forEach(([x, y, color], idx) => {
+        this.critters.push({
+          id: `um_butterfly_${idx}`,
+          kind: 'ghost_butterfly',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 0,
+          vy: 0,
+          facingLeft: false,
+          phase: idx * 0.85,
+          state: 'fly',
+          stateTimer: 99,
+          altitude: 16 + (idx % 3) * 6,
+          accentColor: color,
+          orbitRadius: 54,
+        });
+      });
     }
   }
 
@@ -371,8 +496,8 @@ export class AmbientWildlifeManager {
         continue;
       }
 
-      if (c.kind === 'butterfly' || c.kind === 'venom_dragonfly') {
-        const speed = c.kind === 'venom_dragonfly' ? 1.65 : 1.15;
+      if (c.kind === 'butterfly' || c.kind === 'venom_dragonfly' || c.kind === 'ghost_butterfly') {
+        const speed = c.kind === 'venom_dragonfly' ? 1.65 : c.kind === 'ghost_butterfly' ? 1.25 : 1.15;
         const ang = time * speed + c.phase * 0.35;
         const prevX = c.x;
         c.x = c.homeX + Math.cos(ang) * c.orbitRadius * Math.cos(ang * 0.5);
@@ -382,13 +507,59 @@ export class AmbientWildlifeManager {
         continue;
       }
 
-      if (c.kind === 'fire_bird') {
-        const ang = time * 0.32 + c.phase * 0.25;
+      if (c.kind === 'fire_bird' || c.kind === 'thunder_eagle') {
+        const ang = time * (c.kind === 'thunder_eagle' ? 0.28 : 0.32) + c.phase * 0.25;
         const prevX = c.x;
         c.x = c.homeX + Math.cos(ang) * c.orbitRadius;
         c.y = c.homeY + Math.sin(ang * 0.85) * (c.orbitRadius * 0.58);
-        c.altitude = 56 + Math.sin(time * 2.8 + c.phase) * 9;
+        c.altitude = (c.kind === 'thunder_eagle' ? 64 : 56) + Math.sin(time * 2.8 + c.phase) * 9;
         c.facingLeft = c.x < prevX;
+        continue;
+      }
+
+      if (c.kind === 'night_crow') {
+        const distP = Math.hypot(playerX - c.x, playerY - c.y);
+        if (c.state !== 'fly' && distP < 128) {
+          // Startled! Flaps up and flies away in an eerie arc
+          const away = Math.atan2(c.y - playerY, c.x - playerX) + (i % 2 === 0 ? 0.35 : -0.35);
+          c.state = 'fly';
+          c.stateTimer = 3.2;
+          c.vx = Math.cos(away) * 145;
+          c.vy = Math.sin(away) * 145;
+          c.facingLeft = c.vx < 0;
+        }
+        if (c.state === 'fly') {
+          c.stateTimer -= safeDt;
+          c.x += c.vx * safeDt;
+          c.y += c.vy * safeDt;
+          if (c.stateTimer > 1.2) {
+            c.altitude = Math.min(54, c.altitude + safeDt * 68);
+          } else {
+            // Circle smoothly back toward home perch
+            const dx = c.homeX - c.x;
+            const dy = c.homeY - c.y;
+            const d = Math.hypot(dx, dy);
+            if (d > 14) {
+              c.vx = (dx / d) * 115;
+              c.vy = (dy / d) * 115;
+              c.facingLeft = c.vx < 0;
+            }
+            c.altitude = Math.max(0, c.altitude - safeDt * 48);
+            if (d < 22 && c.altitude <= 2) {
+              c.state = 'idle';
+              c.vx = 0;
+              c.vy = 0;
+              c.altitude = 0;
+              c.stateTimer = 2.4;
+            }
+          }
+        } else {
+          c.stateTimer -= safeDt;
+          if (c.stateTimer <= 0) {
+            c.facingLeft = !c.facingLeft;
+            c.stateTimer = 2.2 + (i % 3) * 0.8;
+          }
+        }
         continue;
       }
 
@@ -435,12 +606,21 @@ export class AmbientWildlifeManager {
         c.kind === 'deer' ||
         c.kind === 'snow_fox' ||
         c.kind === 'fire_lizard' ||
-        c.kind === 'spirit_toad'
+        c.kind === 'spirit_toad' ||
+        c.kind === 'thunder_fox'
       ) {
         const distP = Math.hypot(playerX - c.x, playerY - c.y);
-        const fleeRadius = c.kind === 'deer' ? 118 : 96;
+        const fleeRadius = c.kind === 'deer' ? 118 : c.kind === 'thunder_fox' ? 112 : 96;
         const fleeSpeed =
-          c.kind === 'fire_lizard' ? 132 : c.kind === 'deer' ? 105 : c.kind === 'spirit_toad' ? 84 : 96;
+          c.kind === 'thunder_fox'
+            ? 148
+            : c.kind === 'fire_lizard'
+              ? 132
+              : c.kind === 'deer'
+                ? 105
+                : c.kind === 'spirit_toad'
+                  ? 84
+                  : 96;
 
         if (distP < fleeRadius) {
           c.state = 'flee';
@@ -722,6 +902,67 @@ export class AmbientWildlifeManager {
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(3, -9, 1, 1);
       ctx.restore();
+      return;
+    }
+
+    if (c.kind === 'thunder_fox') {
+      // Agile violet-cyan Linh Hồ Lôi Điện darting around thunder pillars
+      const moving = Math.hypot(c.vx, c.vy) > 4;
+      const hop = moving ? Math.abs(Math.sin(time * 15 + c.phase)) * 4.5 : 0;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(rx, ry + 2, 8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(rx, Math.round(ry - hop));
+      if (c.facingLeft) ctx.scale(-1, 1);
+      // Crackling electric tail
+      ctx.fillStyle = '#7c3aed';
+      ctx.fillRect(-11, -9, 7, 4);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-12, -8, 4, 2);
+      // Sleek violet body
+      ctx.fillStyle = '#4c1d95';
+      ctx.fillRect(-5, -8, 10, 6);
+      ctx.fillStyle = '#a78bfa';
+      ctx.fillRect(-4, -7, 8, 4);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-4, -2, 2, 3);
+      ctx.fillRect(3, -2, 2, 3);
+      // Pointed ears & glowing cyan eyes
+      ctx.fillStyle = '#c4b5fd';
+      ctx.fillRect(4, -11, 5, 5);
+      ctx.fillRect(4, -14, 2, 3);
+      ctx.fillRect(7, -14, 2, 3);
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillRect(7, -9, 2, 1);
+      ctx.restore();
+      return;
+    }
+
+    if (c.kind === 'night_crow' && c.state !== 'fly') {
+      // Perched raven-black Quạ Đêm with eerie pale-cyan eye glint
+      const bob = Math.sin(time * 3 + c.phase) * 0.8;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.ellipse(rx, ry + 1, 6, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(rx, Math.round(ry + bob));
+      if (c.facingLeft) ctx.scale(-1, 1);
+      ctx.fillStyle = '#090d14';
+      ctx.fillRect(-5, -10, 10, 8);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-4, -9, 7, 5);
+      ctx.fillStyle = '#090d14';
+      ctx.fillRect(3, -13, 5, 5);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(8, -11, 3, 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(6, -12, 1, 1);
+      ctx.restore();
     }
   }
 
@@ -788,19 +1029,65 @@ export class AmbientWildlifeManager {
         ctx.fillStyle = '#fef08a';
         ctx.fillRect(6, -2, 4, 2);
         ctx.restore();
-      } else if (c.kind === 'butterfly' || c.kind === 'venom_dragonfly') {
+      } else if (c.kind === 'thunder_eagle') {
+        // Soaring Lôi Ưng with electric-cyan wing edges + ground shadow!
+        const rx = Math.round(c.x);
+        const ry = Math.round(c.y);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.20)';
+        ctx.beginPath();
+        ctx.ellipse(rx, ry + 14, 13, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const wingBeat = Math.sin(time * 8.2 + c.phase) * 6;
+        ctx.save();
+        ctx.translate(rx, Math.round(ry - c.altitude));
+        if (c.facingLeft) ctx.scale(-1, 1);
+        // Dark storm-violet body & wide swept wings
+        ctx.fillStyle = '#1e1b4b';
+        ctx.fillRect(-10, -2, 18, 4);
+        ctx.fillStyle = '#4c1d95';
+        ctx.fillRect(-5, Math.round(-9 - wingBeat), 9, Math.max(4, Math.round(8 + wingBeat)));
+        ctx.fillRect(-4, 2, 8, Math.max(3, Math.round(6 - wingBeat * 0.6)));
+        // Glowing electric-cyan wing outline & golden beak
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-6, Math.round(-10 - wingBeat), 10, 2);
+        ctx.fillRect(-12, -1, 4, 2);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(8, -2, 4, 2);
+        ctx.restore();
+      } else if (c.kind === 'night_crow' && c.state === 'fly') {
+        // Flapping Quạ Đêm soaring away from the player!
+        const rx = Math.round(c.x);
+        const ry = Math.round(c.y);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(rx, ry + 8, 8, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const wingBeat = Math.sin(time * 15 + c.phase) * 5;
+        ctx.save();
+        ctx.translate(rx, Math.round(ry - c.altitude));
+        if (c.facingLeft) ctx.scale(-1, 1);
+        ctx.fillStyle = '#090d14';
+        ctx.fillRect(-6, -2, 12, 4);
+        ctx.fillRect(-3, Math.round(-7 - wingBeat), 6, Math.max(3, Math.round(6 + wingBeat)));
+        ctx.fillRect(-2, 2, 5, Math.max(2, Math.round(5 - wingBeat * 0.5)));
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(5, -2, 2, 1);
+        ctx.restore();
+      } else if (c.kind === 'butterfly' || c.kind === 'venom_dragonfly' || c.kind === 'ghost_butterfly') {
         const rx = Math.round(c.x);
         const ry = Math.round(c.y - c.altitude);
         const flutter = Math.abs(Math.sin(time * (c.kind === 'venom_dragonfly' ? 26 : 16) + c.phase));
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = c.accentColor;
-        ctx.globalAlpha = 0.35;
+        ctx.globalAlpha = c.kind === 'ghost_butterfly' ? 0.44 : 0.35;
         ctx.beginPath();
-        ctx.arc(rx, ry, 5, 0, Math.PI * 2);
+        ctx.arc(rx, ry, c.kind === 'ghost_butterfly' ? 6 : 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 0.95;
-        const wingW = Math.max(1, Math.round(2 + flutter * (c.kind === 'venom_dragonfly' ? 4 : 2)));
+        const wingW = Math.max(1, Math.round(2 + flutter * (c.kind === 'venom_dragonfly' ? 4 : 2.5)));
         ctx.fillRect(rx - wingW, ry - 2, wingW, 2);
         ctx.fillRect(rx + 1, ry - 2, wingW, 2);
         ctx.fillStyle = c.kind === 'venom_dragonfly' ? '#bbf7d0' : '#ffffff';

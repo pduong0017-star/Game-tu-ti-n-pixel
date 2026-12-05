@@ -16,6 +16,7 @@ export interface WorldNetworkContext {
   bossPosition: Vec2;
   activeMonsters: Array<{ id: string; x: number; y: number }>;
   bossTelegraphs?: BossTelegraph[];
+  resourcePositions?: Vec2[];
 }
 
 /**
@@ -79,6 +80,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Chướng khí Vạn Độc Đầm Lầy nặng thật, cẩn thận mấy vũng độc xanh!',
         'Kiếm quang phá độc — hợp lực trảm Độc Xà Vương!',
       ],
+      loi_minh_son_mach: [
+        'Cửu Thiên Lôi Đế Thú sắp giáng Lôi Quang hình chữ thập, nhớ Thuấn Bộ né ngay!',
+        'Đứng giữa Lôi Minh Sơn Mạch cảm nhận Lôi Ý Hóa Thần thật sảng khoái!',
+        'Ngự Kiếm Phi Hành bay thẳng qua khe núi sương mù lên Lôi Đế Đàn nhanh cực!',
+      ],
+      u_minh_co_thanh: [
+        'U Minh Quỷ Vương thả U Minh Xích Sắt trói chân, thấy 4 vòng tròn đỏ là lướt ra ngay!',
+        'Đạo hữu cảnh giới Luyện Hư tập hợp Diêm La Đàn phía Bắc nào!',
+        'Vượt Cầu Nại Hà qua Sông Vong Xuyên nhớ cẩn thận bầy Âm Binh Kiếm Sĩ!',
+      ],
     },
   },
   {
@@ -110,6 +121,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Đèn lồng xanh trước Vạn Độc Môn và nấm phát sáng nhìn ma mị thật~',
         'Cẩn thận đừng giẫm vào hồ độc sủi bọt, đi trên cầu gỗ hoặc bay phi kiếm qua nhé!',
         'U Minh Độc Thảo mọc đầy quanh đầm lầy, thu thập lên Tu Vi nhanh lắm!',
+      ],
+      loi_minh_son_mach: [
+        'Lôi Thần Điện mái ngói tím viền vàng cùng hàng Cột Dẫn Lôi phóng tia điện đẹp quá~',
+        'Cảnh giới Hóa Thần tụ linh khí dưới tán Tử Lôi Mộc hồi lực cực nhanh!',
+        'Ghé Lôi Tinh Trưởng Lão mua đan dược rồi ra khai thác Mỏ Lôi Tinh Thạch nhé!',
+      ],
+      u_minh_co_thanh: [
+        'Hoa Bỉ Ngạn đỏ rực hai bên bờ Sông Vong Xuyên đẹp mà lạnh sống lưng quá~',
+        'Đàn Quạ Đêm đậu gần U Minh Thành Môn, đi lại gần là chúng vỗ cánh bay ngay!',
+        'Diêm La Cổ Điện mái đen viền xanh ngọc uy nghiêm đúng chuẩn cổ thành Luyện Hư!',
       ],
     },
   },
@@ -143,6 +164,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Cửu U Độc Xà Vương rớt hàng trăm Linh Thạch, xông lên!',
         'Bật Kim Quang Hộ Thể Phù rồi lao vào xả sát thương!',
       ],
+      loi_minh_son_mach: [
+        'Cửu Thiên Lôi Đế Thú dưới 50% máu sẽ bung bão điện, anh em Thuấn Bộ thoát vòng!',
+        'Huyết Sát Đao Môn chém tan bầy Lôi Viên ở Lôi Minh Sơn Mạch!',
+        'Mở Huyết Ma Cổ Thần Pháp Tướng đối chọi Tử Lôi của Lôi Đế Thú nào!',
+      ],
+      u_minh_co_thanh: [
+        'U Minh Quỷ Vương nộ khí sẽ dịch chuyển về tâm đàn nổ xoắn ốc, canh nhịp mà né!',
+        'Đại Đao chém vỡ giáp Âm Binh Kiếm Sĩ ở U Minh Cổ Thành bao phê!',
+        'Xông lên Diêm La Đàn đoạt kho báu Luyện Hư nào anh em!',
+      ],
     },
   },
   {
@@ -174,6 +205,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Hoa Ăn Thịt Phun Độc tầm bắn xa, né đạn độc rồi áp sát chém!',
         'Mấy chú Cóc Linh và Chuồn Chuồn Độc quanh nấm phát sáng thú vị ghê!',
         'Bích Ngọc Linh Thạch ở đây cho thưởng cao hơn các khu trước nhiều!',
+      ],
+      loi_minh_son_mach: [
+        'Mỏ Lôi Tinh Thạch và Tử Lôi Linh Thảo ở đây cho thưởng Hóa Thần cực hậu hĩnh!',
+        'Lôi Pháp Khôi Lỗi bắn tia sét thẳng tốc độ cao lắm, né ngang rồi áp sát!',
+        'Linh Hồ Lôi Điện chạy quanh cột đá và Lôi Ưng bay trên cao nhìn sống động quá!',
+      ],
+      u_minh_co_thanh: [
+        'U Minh Thảo và Mỏ Hồn Tinh Thạch rải rác quanh thành cổ rất dễ thu thập!',
+        'Cẩn thận U Hồn Pháp Sư lơ lửng bắn chuỗi cầu Quỷ Hỏa bay uốn lượn nhé!',
+        'Đàn Bướm U Hỏa lượn quanh thảm Bỉ Ngạn Hoa bờ Sông Vong Xuyên đẹp thật!',
       ],
     },
   },
@@ -207,6 +248,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Thấy Cửu U Độc Xà Vương hiện vòng đỏ thì lướt Thuấn Bộ ngay!',
         'Vạn Độc Đầm Lầy đúng chuẩn địa bàn Nguyên Anh, thưởng cực hậu hĩnh!',
       ],
+      loi_minh_son_mach: [
+        'Lôi Minh Sơn Mạch đúng thánh địa của Cửu Tiêu Lôi Tông chúng ta!',
+        'Nhìn 2 Cột Dẫn Lôi phóng tia điện nối liền nhau dọc cầu đá kìa, quá chất!',
+        'Cùng gọi Cửu Tiêu Lôi Thần Pháp Tướng đấu sét với Cửu Thiên Lôi Đế Thú!',
+      ],
+      u_minh_co_thanh: [
+        'Dùng Thiên Lôi Phá Tà đốt sạch âm khí ở U Minh Cổ Thành!',
+        'Đứng lệch góc quạt đỏ trước mặt U Minh Quỷ Vương để né Hắc Ám Trảm Kích!',
+        'Cảnh giới Luyện Hư đánh Boss ở Diêm La Đàn đã tay thật sự!',
+      ],
     },
   },
   {
@@ -239,6 +290,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Nhớ đứng trên cầu gỗ khi băng qua hồ độc xanh nhé mọi người!',
         'Bích Độc Dược Sư trước Vạn Độc Môn có bán đầy đủ Hồi Xuân Đan đó!',
       ],
+      loi_minh_son_mach: [
+        'Cụm đá từ trường lơ lửng giữa sương mù núi Lôi Minh nhìn kỳ ảo quá~',
+        'Mọi người nhớ đi trên cầu đá treo hoặc bật Ngự Kiếm bay qua khe vực nhé!',
+        'Linh Chu ở Bến Lôi Cảng có thể bay thẳng sang U Minh Cổ Thành luôn đấy!',
+      ],
+      u_minh_co_thanh: [
+        'Sương trắng với Ma Trơi xanh lơ lửng quanh Đèn Lồng U Hỏa nhìn ma mị quá~',
+        'Nhớ ghé Vong Xuyên Dược Sư trước Diêm La Cổ Điện chuẩn bị đan dược nha!',
+        'Qua cổng U Minh Thành Môn đi thẳng ra Cầu Nại Hà là sang bãi quái Đông Thành!',
+      ],
     },
   },
   {
@@ -270,6 +331,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Toàn Phong Hỏa Đao quét sạch Độc Nhện và Hoa Ăn Thịt!',
         'Cắm Tru Tiên Trấn Yêu Trận giữa bãi quái farm siêu nhanh!',
         'Đao Tu đứng tuyến đầu giữ Cửu U Độc Xà Vương, anh em xả chiêu đi!',
+      ],
+      loi_minh_son_mach: [
+        'Bầy Lôi Viên đấm đất tạo sóng điện nhưng gặp Đao Tu vẫn phải quỳ!',
+        'Farm quanh cụm đá từ trường vừa săn quái vừa đào Mỏ Lôi Tinh Thạch cực lời!',
+        'Bật Bá Thể đứng tuyến đầu tank Cửu Thiên Lôi Đế Thú cho anh em xả chiêu!',
+      ],
+      u_minh_co_thanh: [
+        'Âm Binh Kiếm Sĩ lướt chém nhanh đấy, phản đòn bằng Toàn Phong Hỏa Đao ngay!',
+        'Đào Mỏ Hồn Tinh Thạch bên Cầu Nại Hà giàu Linh Thạch nhanh kinh khủng!',
+        'Anh em Luyện Hư hợp lực hạ gục U Minh Quỷ Vương tại Diêm La Đàn nào!',
       ],
     },
   },
@@ -335,9 +406,19 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
 
   private spawnBotsForZone(zoneId: PlayableZoneId): void {
     const zc = getZoneConfig(zoneId);
+    const highTierRealm =
+      zoneId === 'loi_minh_son_mach'
+        ? { level: 4, name: 'Hóa Thần', hpBonus: 540 }
+        : zoneId === 'u_minh_co_thanh'
+          ? { level: 4, name: 'Luyện Hư', hpBonus: 820 }
+          : null;
     this.bots = SIMULATED_BOTS.map((cfg, idx) => {
-      const realm = getRealmConfig(cfg.realmLevel);
-      const maxHp = Math.round((220 + realm.maxHpBonus) * (cfg.sectId === 'blade' ? 1.2 : 1));
+      const effectiveLevel = highTierRealm ? highTierRealm.level : cfg.realmLevel;
+      const realm = getRealmConfig(effectiveLevel);
+      const maxHp = Math.round(
+        (220 + realm.maxHpBonus + (highTierRealm ? highTierRealm.hpBonus : 0)) *
+          (cfg.sectId === 'blade' ? 1.2 : 1)
+      );
       const home =
         cfg.role === 'farmer'
           ? { x: zc.farmCenter.x + cfg.offsetFromFarm.x, y: zc.farmCenter.y + cfg.offsetFromFarm.y }
@@ -346,7 +427,8 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         id: cfg.id,
         name: cfg.name,
         sectId: cfg.sectId,
-        realmLevel: cfg.realmLevel,
+        realmLevel: effectiveLevel,
+        realmName: highTierRealm ? highTierRealm.name : realm.shortName,
         robeTheme: cfg.robeTheme,
         x: home.x,
         y: home.y,
@@ -430,7 +512,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         caller.state.chatBubbleTimer = 4.2;
         this.pushChat(
           caller.cfg.name,
-          getRealmConfig(caller.cfg.realmLevel).shortName,
+          caller.state.realmName ?? getRealmConfig(caller.state.realmLevel).shortName,
           'world',
           msg,
           '#7dd3fc'
@@ -518,7 +600,7 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
         st.chatBubbleTimer = 3.8;
         this.pushChat(
           b.cfg.name,
-          getRealmConfig(b.cfg.realmLevel).shortName,
+          st.realmName ?? getRealmConfig(st.realmLevel).shortName,
           'world',
           phrase,
           b.cfg.robeTheme === 'crimson'
@@ -606,11 +688,22 @@ class SimulatedMultiplayerTransport implements INetworkTransport {
       } else {
         if (b.aiTimer <= 0 || Math.hypot(b.waypoint.x - st.x, b.waypoint.y - st.y) < 28) {
           b.aiTimer = 3.5 + Math.random() * 3;
-          const base = b.cfg.role === 'farmer' ? zc.farmCenter : zc.bossAltarCenter;
-          b.waypoint = {
-            x: base.x + (Math.random() - 0.5) * 340,
-            y: base.y + (Math.random() - 0.5) * 260,
-          };
+          // Farmer bots occasionally visit nearby gatherable herb/ore nodes!
+          if (
+            b.cfg.role === 'farmer' &&
+            ctx.resourcePositions &&
+            ctx.resourcePositions.length > 0 &&
+            Math.random() < 0.45
+          ) {
+            const pick = ctx.resourcePositions[(i * 3 + Math.floor(Math.random() * ctx.resourcePositions.length)) % ctx.resourcePositions.length];
+            b.waypoint = { x: pick.x + (Math.random() - 0.5) * 32, y: pick.y + (Math.random() - 0.5) * 32 };
+          } else {
+            const base = b.cfg.role === 'farmer' ? zc.farmCenter : zc.bossAltarCenter;
+            b.waypoint = {
+              x: base.x + (Math.random() - 0.5) * 340,
+              y: base.y + (Math.random() - 0.5) * 260,
+            };
+          }
         }
         this.moveBotToward(st, b.waypoint.x, b.waypoint.y, 120, dt);
       }

@@ -37,7 +37,11 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
         ? 'xich_hoa_hoang_mac'
         : hud.zoneId === 'xich_hoa_hoang_mac'
           ? 'van_doc_dam_lay'
-          : 'thanh_van_chau';
+          : hud.zoneId === 'van_doc_dam_lay'
+            ? 'loi_minh_son_mach'
+            : hud.zoneId === 'loi_minh_son_mach'
+              ? 'u_minh_co_thanh'
+              : 'thanh_van_chau';
   const [selectedId, setSelectedId] = useState<ZoneId>(defaultNextZone);
 
   const selectedZone: WorldMapZoneNode =

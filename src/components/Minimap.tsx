@@ -17,6 +17,8 @@ export const Minimap: React.FC<MinimapProps> = ({
   const isIceZone = hud.zoneId === 'huyen_bang_coc';
   const isFireZone = hud.zoneId === 'xich_hoa_hoang_mac';
   const isPoisonZone = hud.zoneId === 'van_doc_dam_lay';
+  const isThunderZone = hud.zoneId === 'loi_minh_son_mach';
+  const isGhostZone = hud.zoneId === 'u_minh_co_thanh';
 
   const bgClass = isIceZone
     ? 'bg-[#2a4d6c]/92'
@@ -24,7 +26,11 @@ export const Minimap: React.FC<MinimapProps> = ({
       ? 'bg-[#5c2714]/92'
       : isPoisonZone
         ? 'bg-[#16291e]/92'
-        : 'bg-[#1e4632]/92';
+        : isThunderZone
+          ? 'bg-[#211838]/92'
+          : isGhostZone
+            ? 'bg-[#121e28]/92'
+            : 'bg-[#1e4632]/92';
 
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-1 select-none">
@@ -126,6 +132,76 @@ export const Minimap: React.FC<MinimapProps> = ({
             <div
               className="absolute bg-amber-700/80"
               style={{ left: '44%', top: '50%', width: '42%', height: '4%' }}
+            />
+          </>
+        ) : isThunderZone ? (
+          <>
+            {/* West Cloud-Sea & Lôi Cảng Pier */}
+            <div className="absolute inset-y-0 left-0 w-[12%] bg-violet-900/65 border-r border-violet-400/50" />
+            <div
+              className="absolute bg-amber-400/75"
+              style={{ left: '8%', top: '52%', width: '20%', height: '5%' }}
+            />
+            {/* Misty Mountain Chasms */}
+            <div
+              className="absolute top-2 bottom-2 w-[4px] bg-[#0d091c]"
+              style={{ left: '46%' }}
+            />
+            <div
+              className="absolute left-[22%] right-[16%] h-[4px] bg-[#0d091c]"
+              style={{ top: '34%' }}
+            />
+            {/* North Lôi Đế Đàn */}
+            <div
+              className="absolute rounded-full bg-[#1a1033] border border-violet-400/80"
+              style={{ left: '37%', top: '7%', width: '28%', height: '24%' }}
+            />
+            {/* Central Lôi Thần Điện */}
+            <div
+              className="absolute rounded-md bg-[#3b1d6e]/90 border border-amber-300/70"
+              style={{ left: '22%', top: '44%', width: '20%', height: '20%' }}
+            />
+            {/* Suspension Stone Bridges */}
+            <div
+              className="absolute bg-amber-300/70"
+              style={{ left: '42%', top: '52%', width: '44%', height: '4%' }}
+            />
+            <div
+              className="absolute bg-amber-300/70"
+              style={{ left: '51%', top: '28%', width: '4%', height: '24%' }}
+            />
+          </>
+        ) : isGhostZone ? (
+          <>
+            {/* West Cloud-Sea & U Minh Cảng Pier */}
+            <div className="absolute inset-y-0 left-0 w-[12%] bg-teal-950/75 border-r border-teal-400/45" />
+            <div
+              className="absolute bg-slate-400/75"
+              style={{ left: '8%', top: '52%', width: '20%', height: '5%' }}
+            />
+            {/* Glowing Emerald-Violet Sông Vong Xuyên */}
+            <div
+              className="absolute top-2 bottom-2 w-[5px] bg-teal-400/80"
+              style={{ left: '47%' }}
+            />
+            {/* North Diêm La Đàn */}
+            <div
+              className="absolute rounded-full bg-[#0d1924] border border-emerald-400/75"
+              style={{ left: '37%', top: '7%', width: '28%', height: '24%' }}
+            />
+            {/* Central Diêm La Cổ Điện */}
+            <div
+              className="absolute rounded-md bg-[#162736]/92 border border-teal-300/65"
+              style={{ left: '22%', top: '44%', width: '20%', height: '20%' }}
+            />
+            {/* Cầu Nại Hà & Ancient City Roads */}
+            <div
+              className="absolute bg-teal-200/55"
+              style={{ left: '42%', top: '52%', width: '44%', height: '4%' }}
+            />
+            <div
+              className="absolute bg-teal-200/55"
+              style={{ left: '51%', top: '28%', width: '4%', height: '24%' }}
             />
           </>
         ) : (

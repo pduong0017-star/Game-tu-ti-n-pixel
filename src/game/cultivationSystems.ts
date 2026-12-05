@@ -155,7 +155,11 @@ export function isLowObstacleForFlight(propKind: string): boolean {
     propKind === 'qi_cactus' ||
     propKind === 'marsh_roots' ||
     propKind === 'glowing_mushroom' ||
-    propKind === 'weapon_rack'
+    propKind === 'weapon_rack' ||
+    propKind === 'magnetic_boulder' ||
+    propKind === 'broken_statue' ||
+    propKind === 'ghost_lantern' ||
+    propKind === 'spider_lily_patch'
   );
 }
 
@@ -1746,4 +1750,72 @@ export function drawGroundHazards(
     ctx.restore();
   }
 }
+
+/**
+ * Draws luminous U Minh Xích Sắt (Underworld Iron Chains) wrapping around a rooted target
+ * when caught in U Minh Quỷ Vương's Skill 2 summoning circle!
+ */
+export function drawSpectralChainRoot(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number,
+  remaining: number
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const alpha = Math.min(1, remaining / 0.35);
+
+  ctx.save();
+  ctx.translate(rx, ry);
+
+  // Dark spectral binding circle on ground
+  ctx.globalAlpha = alpha * 0.65;
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 22, 10, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 4 rising dark-iron spectral chains coiling inward toward the cultivator's waist
+  const anchors: Array<[number, number]> = [
+    [-20, 4],
+    [20, 4],
+    [-16, -6],
+    [16, -6],
+  ];
+  for (let i = 0; i < anchors.length; i++) {
+    const [ax, ay] = anchors[i];
+    const tx = (i % 2 === 0 ? -5 : 5);
+    const ty = -18 + Math.sin(time * 12 + i) * 1.5;
+
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(tx, ty);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Luminous ghostly teal-crimson binding band at waist
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 2.4;
+  ctx.globalAlpha = alpha * 0.9;
+  ctx.beginPath();
+  ctx.ellipse(0, -16, 13, 5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
 

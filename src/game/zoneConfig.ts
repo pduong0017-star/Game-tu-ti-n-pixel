@@ -80,6 +80,8 @@ export interface PlayableZoneConfig {
   npcs: WorldNpc[];
   monsterSpawns: MonsterSpawnPoint[];
   defaultAmbient: AmbientParticleTheme;
+  /** Very subtle atmospheric color-grade tint overlaid lightly on the zone canvas */
+  zoneTintColor?: string;
   getRegionAt: (x: number, y: number) => {
     id: RegionId;
     name: string;
@@ -158,15 +160,15 @@ export const LOWER_REALM_ZONES: WorldMapZoneNode[] = [
     order: 5,
     name: 'Lôi Minh Sơn Mạch',
     realmTier: 'Hóa Thần',
-    requirementText: 'Khóa · Yêu cầu Hóa Thần',
+    requirementText: 'Đã mở · Bay Linh Chu ngay',
     description:
-      'Dãy núi ngàn năm sấm sét không ngớt, thánh địa tôi luyện Kiếm Lôi và Độ Kiếp.',
-    bossName: 'Cửu Tiêu Lôi Hoàng',
-    unlocked: false,
-    playable: false,
+      'Dãy núi đá tím cổ kính khe nứt phóng tia điện, cầu đá treo nối đỉnh núi, Lôi Thần Điện uy nghiêm, Cột Dẫn Lôi nối chớp và Cửu Thiên Lôi Đế Thú.',
+    bossName: 'Cửu Thiên Lôi Đế Thú · Lôi Hoàng',
+    unlocked: true,
+    playable: true,
     mapX: 69,
     mapY: 22,
-    accentColor: '#eab308',
+    accentColor: '#a855f7',
     connections: ['huyen_bang_coc', 'van_doc_dam_lay', 'u_minh_co_thanh'],
   },
   {
@@ -174,15 +176,15 @@ export const LOWER_REALM_ZONES: WorldMapZoneNode[] = [
     order: 6,
     name: 'U Minh Cổ Thành',
     realmTier: 'Luyện Hư',
-    requirementText: 'Khóa · Yêu cầu Luyện Hư',
+    requirementText: 'Đã mở · Bay Linh Chu ngay',
     description:
-      'Di tích thành cổ giữa khe nứt hư không, chứa đựng kiếm ý thượng cổ và Minh Vương.',
-    bossName: 'U Minh Kiếm Đế',
-    unlocked: false,
-    playable: false,
+      'Cổ thành sương mù ma trơi lập lòe, U Minh Thành Môn, Diêm La Cổ Điện, sông Vong Xuyên cùng Cầu Nại Hà, thảm Bỉ Ngạn Hoa đỏ rực và U Minh Quỷ Vương.',
+    bossName: 'U Minh Quỷ Vương · Minh Chủ',
+    unlocked: true,
+    playable: true,
     mapX: 78,
     mapY: 59,
-    accentColor: '#f43f5e',
+    accentColor: '#2dd4bf',
     connections: ['van_doc_dam_lay', 'loi_minh_son_mach', 'dang_tien_dai'],
   },
   {
@@ -669,11 +671,212 @@ export const VAN_DOC_CONFIG: PlayableZoneConfig = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// ZONE 5: LÔI MINH SƠN MẠCH (6000 x 4500 px · Cảnh giới Hóa Thần!)
+// ---------------------------------------------------------------------------
+export const LOI_MINH_CONFIG: PlayableZoneConfig = {
+  id: 'loi_minh_son_mach',
+  name: 'Lôi Minh Sơn Mạch',
+  shortName: 'Lôi Minh Sơn',
+  subtitle: 'Lôi Thần Điện · Cột Dẫn Lôi · Cầu Đá Treo · Lôi Đế Đàn',
+  realmTier: 'Hóa Thần',
+  cols: STANDARD_MAP_COLS,
+  rows: STANDARD_MAP_ROWS,
+  width: STANDARD_MAP_WIDTH,
+  height: STANDARD_MAP_HEIGHT,
+  bgColor: '#191326',
+  minimapBg: '#271e3d',
+  zoneTintColor: 'rgba(88, 28, 135, 0.09)',
+  dockPosition: { x: 640, y: 2400 },
+  dockShipPosition: { x: 448, y: 2400 },
+  playerSpawnAtTown: { x: 2560, y: 2430 },
+  playerSpawnAtDock: { x: 688, y: 2400 },
+  safeCenter: { x: 2560, y: 2400 },
+  farmCenter: { x: 4480, y: 2480 },
+  bossAltarCenter: { x: 3160, y: 820 },
+  bossKind: 'thunder_emperor_boss',
+  bossName: 'Cửu Thiên Lôi Đế Thú · Lôi Hoàng',
+  bossTitle: 'Hóa Thần Thần Thú · Lôi Đế Đàn',
+  bossAltarColor: '#a855f7',
+  bossAltarAccent: '#38bdf8',
+  npcs: [
+    {
+      id: 'npc_boatman_lm',
+      name: 'Thuyền Phu Lôi Cảng',
+      title: 'Bến Linh Chu Lôi Minh',
+      role: 'boatman',
+      x: 640,
+      y: 2338,
+      greeting:
+        'Linh Chu Lôi Minh Sơn Mạch đã sẵn sàng! Đạo hữu muốn vượt tầng mây sang U Minh Cổ Thành hay trở về các châu trước?',
+    },
+    {
+      id: 'npc_thunder_elder',
+      name: 'Lôi Minh Trưởng Lão',
+      title: 'Lôi Thần Điện · Độ Kiếp & Lôi Tinh',
+      role: 'merchant',
+      x: 2560,
+      y: 2296,
+      greeting:
+        'Cửu Thiên Lôi Đế Thú ở Lôi Đế Đàn phía Bắc có thể phóng Lôi Quang hình chữ thập cực nguy hiểm và tạo bão điện khi dưới 50% HP. Nhớ dùng Thuấn Bộ né kịp thời!',
+    },
+  ],
+  monsterSpawns: [
+    // Western & Central Thunder Peaks (Lôi Viên melee + Lôi Pháp Khôi Lỗi ranged)
+    { id: 'lm_m1', kind: 'thunder_ape', name: 'Lôi Viên', x: 3560, y: 2040, patrolRadius: 135 },
+    { id: 'lm_m2', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 3680, y: 2760, patrolRadius: 115 },
+    { id: 'lm_m3', kind: 'thunder_ape', name: 'Lôi Viên', x: 3980, y: 2360, patrolRadius: 135 },
+    { id: 'lm_m4', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 4180, y: 1760, patrolRadius: 120 },
+    { id: 'lm_m5', kind: 'thunder_ape', name: 'Lôi Viên', x: 4220, y: 3120, patrolRadius: 140 },
+    // Eastern High Thunder Ridge across the suspension bridges
+    { id: 'lm_m6', kind: 'thunder_ape', name: 'Lôi Viên', x: 4720, y: 1960, patrolRadius: 140 },
+    { id: 'lm_m7', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 4860, y: 2520, patrolRadius: 120 },
+    { id: 'lm_m8', kind: 'thunder_ape', name: 'Lôi Viên', x: 4780, y: 3260, patrolRadius: 140 },
+    { id: 'lm_m9', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 5280, y: 2140, patrolRadius: 125 },
+    { id: 'lm_m10', kind: 'thunder_ape', name: 'Lôi Viên', x: 5320, y: 2940, patrolRadius: 140 },
+    { id: 'lm_m11', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 5160, y: 1440, patrolRadius: 120 },
+    { id: 'lm_m12', kind: 'thunder_ape', name: 'Lôi Viên', x: 5080, y: 3680, patrolRadius: 135 },
+    // Northern & Southern Ridges
+    { id: 'lm_m13', kind: 'thunder_ape', name: 'Lôi Viên', x: 2520, y: 1420, patrolRadius: 130 },
+    { id: 'lm_m14', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 3820, y: 1420, patrolRadius: 125 },
+    { id: 'lm_m15', kind: 'thunder_ape', name: 'Lôi Viên', x: 2240, y: 3560, patrolRadius: 140 },
+    { id: 'lm_m16', kind: 'thunder_golem', name: 'Lôi Pháp Khôi Lỗi', x: 3580, y: 3680, patrolRadius: 125 },
+  ],
+  defaultAmbient: 'thunder_clouds',
+  getRegionAt(x, y) {
+    if (
+      (x < 1180 && y >= 2040 && y <= 2780) ||
+      (x >= 2040 && x <= 3100 && y >= 1980 && y <= 2860)
+    ) {
+      return {
+        id: 'loi_minh_cang',
+        name: 'Lôi Thần Điện · An Toàn',
+        isSafeZone: true,
+        ambient: 'thunder_clouds',
+      };
+    }
+    if (y < 1460 && x >= 2280 && x <= 4060) {
+      return {
+        id: 'loi_de_dan',
+        name: 'Lôi Đế Đàn · Boss',
+        isSafeZone: false,
+        ambient: 'thunder_clouds',
+      };
+    }
+    return {
+      id: 'loi_son',
+      name: 'Lôi Minh Sơn Mạch',
+      isSafeZone: false,
+      ambient: 'thunder_clouds',
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// ZONE 6: U MINH CỔ THÀNH (6000 x 4500 px · Cảnh giới Luyện Hư!)
+// ---------------------------------------------------------------------------
+export const U_MINH_CONFIG: PlayableZoneConfig = {
+  id: 'u_minh_co_thanh',
+  name: 'U Minh Cổ Thành',
+  shortName: 'U Minh Thành',
+  subtitle: 'U Minh Thành Môn · Diêm La Cổ Điện · Sông Vong Xuyên · Cầu Nại Hà',
+  realmTier: 'Luyện Hư',
+  cols: STANDARD_MAP_COLS,
+  rows: STANDARD_MAP_ROWS,
+  width: STANDARD_MAP_WIDTH,
+  height: STANDARD_MAP_HEIGHT,
+  bgColor: '#0c161e',
+  minimapBg: '#162431',
+  zoneTintColor: 'rgba(13, 45, 58, 0.11)',
+  dockPosition: { x: 640, y: 2400 },
+  dockShipPosition: { x: 448, y: 2400 },
+  playerSpawnAtTown: { x: 1840, y: 2420 },
+  playerSpawnAtDock: { x: 688, y: 2400 },
+  safeCenter: { x: 1840, y: 2400 },
+  farmCenter: { x: 4420, y: 2480 },
+  bossAltarCenter: { x: 3160, y: 820 },
+  bossKind: 'ghost_king_boss',
+  bossName: 'U Minh Quỷ Vương · Minh Chủ',
+  bossTitle: 'Luyện Hư Minh Chủ · Diêm La Đàn',
+  bossAltarColor: '#2dd4bf',
+  bossAltarAccent: '#f43f5e',
+  npcs: [
+    {
+      id: 'npc_boatman_um',
+      name: 'Đò Phu Vong Xuyên',
+      title: 'Bến Linh Chu U Minh',
+      role: 'boatman',
+      x: 640,
+      y: 2338,
+      greeting:
+        'Sương mù U Minh Cổ Thành lạnh thấu xương! Đạo hữu muốn lên Linh Chu trở về Lôi Minh Sơn Mạch hay các châu khác?',
+    },
+    {
+      id: 'npc_ghost_keeper',
+      name: 'Thủ Mộ Đạo Quân',
+      title: 'Diêm La Cổ Điện · Đan Dược & Dẫn Lộ',
+      role: 'merchant',
+      x: 1840,
+      y: 2292,
+      greeting:
+        'Qua Cầu Nại Hà vượt Sông Vong Xuyên là khu Bỉ Ngạn Hoa và Diêm La Đàn. Cẩn thận xích sắt U Minh trói chân và loạt nổ xoắn ốc của U Minh Quỷ Vương!',
+    },
+  ],
+  monsterSpawns: [
+    // Western ruined street & Vong Xuyên riverside (Âm Binh Kiếm Sĩ melee + U Hồn Pháp Sư ranged)
+    { id: 'um_m1', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 2660, y: 2040, patrolRadius: 135 },
+    { id: 'um_m2', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 2740, y: 2760, patrolRadius: 120 },
+    { id: 'um_m3', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 3220, y: 2380, patrolRadius: 135 },
+    { id: 'um_m4', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 3340, y: 1780, patrolRadius: 120 },
+    { id: 'um_m5', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 3280, y: 3120, patrolRadius: 140 },
+    // Eastern Ghost Quarter across Cầu Nại Hà & Sông Vong Xuyên
+    { id: 'um_m6', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 4540, y: 1940, patrolRadius: 140 },
+    { id: 'um_m7', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 4680, y: 2520, patrolRadius: 125 },
+    { id: 'um_m8', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 4620, y: 3260, patrolRadius: 140 },
+    { id: 'um_m9', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 5220, y: 2140, patrolRadius: 125 },
+    { id: 'um_m10', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 5280, y: 2940, patrolRadius: 140 },
+    { id: 'um_m11', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 5140, y: 1440, patrolRadius: 125 },
+    { id: 'um_m12', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 5040, y: 3680, patrolRadius: 135 },
+    // Northern & Southern Ruined Wards
+    { id: 'um_m13', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 2480, y: 1400, patrolRadius: 125 },
+    { id: 'um_m14', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 3820, y: 1400, patrolRadius: 125 },
+    { id: 'um_m15', kind: 'ghost_swordsman', name: 'Âm Binh Kiếm Sĩ', x: 2380, y: 3560, patrolRadius: 135 },
+    { id: 'um_m16', kind: 'ghost_mage', name: 'U Hồn Pháp Sư', x: 3680, y: 3720, patrolRadius: 125 },
+  ],
+  defaultAmbient: 'ghost_mist',
+  getRegionAt(x, y) {
+    if (x < 2320 && y >= 1920 && y <= 2880) {
+      return {
+        id: 'u_minh_cang',
+        name: 'Diêm La Cổ Điện · An Toàn',
+        isSafeZone: true,
+        ambient: 'ghost_mist',
+      };
+    }
+    if (y < 1460 && x >= 2280 && x <= 4060) {
+      return {
+        id: 'diem_la_dan',
+        name: 'Diêm La Đàn · Boss',
+        isSafeZone: false,
+        ambient: 'ghost_mist',
+      };
+    }
+    return {
+      id: 'u_minh_thanh',
+      name: 'U Minh Cổ Thành',
+      isSafeZone: false,
+      ambient: 'ghost_mist',
+    };
+  },
+};
+
 export const PLAYABLE_ZONES: Record<PlayableZoneId, PlayableZoneConfig> = {
   thanh_van_chau: THANH_VAN_CONFIG,
   huyen_bang_coc: HUYEN_BANG_CONFIG,
   xich_hoa_hoang_mac: XICH_HOA_CONFIG,
   van_doc_dam_lay: VAN_DOC_CONFIG,
+  loi_minh_son_mach: LOI_MINH_CONFIG,
+  u_minh_co_thanh: U_MINH_CONFIG,
 };
 
 export function getZoneConfig(zoneId: PlayableZoneId): PlayableZoneConfig {
@@ -685,6 +888,8 @@ export function isZonePlayable(zoneId: ZoneId): zoneId is PlayableZoneId {
     zoneId === 'thanh_van_chau' ||
     zoneId === 'huyen_bang_coc' ||
     zoneId === 'xich_hoa_hoang_mac' ||
-    zoneId === 'van_doc_dam_lay'
+    zoneId === 'van_doc_dam_lay' ||
+    zoneId === 'loi_minh_son_mach' ||
+    zoneId === 'u_minh_co_thanh'
   );
 }

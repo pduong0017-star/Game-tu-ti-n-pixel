@@ -3,7 +3,9 @@ import { isLowObstacleForFlight } from './cultivationSystems';
 import {
   getZoneConfig,
   HUYEN_BANG_CONFIG,
+  LOI_MINH_CONFIG,
   THANH_VAN_CONFIG,
+  U_MINH_CONFIG,
   VAN_DOC_CONFIG,
   XICH_HOA_CONFIG,
   type PlayableZoneConfig,
@@ -54,6 +56,21 @@ export const TILE_MARSH_BRIDGE = 25;
 export const TILE_MARSH_PATH = 26;
 export const TILE_MARSH_ALTAR = 27;
 export const TILE_MARSH_RUNE = 28;
+// Zone 5: Lôi Minh Sơn Mạch
+export const TILE_THUNDER_STONE = 29;
+export const TILE_THUNDER_CRACK = 30;
+export const TILE_THUNDER_CHASM = 31;
+export const TILE_THUNDER_BRIDGE = 32;
+export const TILE_THUNDER_ROAD = 33;
+export const TILE_THUNDER_ALTAR = 34;
+export const TILE_THUNDER_RUNE = 35;
+// Zone 6: U Minh Cổ Thành
+export const TILE_GHOST_BRICK = 36;
+export const TILE_GHOST_ROAD = 37;
+export const TILE_VONG_XUYEN = 38;
+export const TILE_NAI_HA_BRIDGE = 39;
+export const TILE_GHOST_ALTAR = 40;
+export const TILE_GHOST_RUNE = 41;
 
 // Micro ground decal IDs (breaks tile repetition cleanly!)
 export const DECAL_NONE = 0;
@@ -65,6 +82,8 @@ export const DECAL_MOSS_PATCH = 5;
 export const DECAL_SNOW_DRIFT = 6;
 export const DECAL_DESERT_CRACK = 7;
 export const DECAL_MARSH_MOSS = 8;
+export const DECAL_THUNDER_SPARK = 9;
+export const DECAL_GHOST_CRACK = 10;
 
 export interface WorldMapData {
   zoneId: PlayableZoneId;
@@ -1261,6 +1280,603 @@ function generateVanDocDamLay(cfg: PlayableZoneConfig): WorldMapData {
   return { zoneId: cfg.id, cols, rows, width, height, tiles, decals, props, resources };
 }
 
+// ---------------------------------------------------------------------------
+// ZONE 5: LÔI MINH SƠN MẠCH (6000 x 4500 px · Cảnh giới Hóa Thần!)
+// ---------------------------------------------------------------------------
+function generateLoiMinhSonMach(cfg: PlayableZoneConfig): WorldMapData {
+  const { cols, rows, width, height } = cfg;
+  const tiles = new Uint8Array(cols * rows);
+  const decals = new Uint8Array(cols * rows);
+
+  const setTile = (c: number, r: number, t: number) => {
+    if (c >= 0 && c < cols && r >= 0 && r < rows) tiles[r * cols + c] = t;
+  };
+  const getTile = (c: number, r: number): number => {
+    if (c < 0 || c >= cols || r < 0 || r >= rows) return TILE_THUNDER_STONE;
+    return tiles[r * cols + c];
+  };
+
+  tiles.fill(TILE_THUNDER_STONE);
+
+  // 1. Western Stormy Cloud-Sea
+  for (let r = 0; r < rows; r++) {
+    const shoreCol = Math.round(14 + Math.sin(r * 0.09) * 2.0);
+    for (let c = 0; c <= shoreCol; c++) setTile(c, r, TILE_CLOUD_WATER);
+  }
+
+  // 2. Glowing Blue-Violet Electric Ground Fissures (veins crisscrossing the peaks!)
+  for (let r = 6; r < rows - 6; r++) {
+    for (let c = 20; c < cols - 4; c++) {
+      const waveA = Math.sin(c * 0.14 + Math.sin(r * 0.08) * 2.4);
+      const waveB = Math.cos(r * 0.16 - c * 0.07);
+      if (Math.abs(waveA + waveB) < 0.11 && deterministicHash(c * 5, r * 7) > 0.25) {
+        setTile(c, r, TILE_THUNDER_CRACK);
+      }
+    }
+  }
+
+  // 3. Two Deep Misty Mountain Chasms separating the 3 Thunder Peaks
+  //    Chasm A (col ~ 44): between Bến Linh Chu peak and Central Lôi Thần Điện peak
+  //    Chasm B (col ~ 116): between Central peak and Eastern High Thunder Ridge
+  for (let r = 0; r < rows; r++) {
+    const chasmACenter = Math.round(44 + Math.sin(r * 0.065) * 2.5);
+    for (let c = chasmACenter - 2; c <= chasmACenter + 2; c++) {
+      setTile(c, r, TILE_THUNDER_CHASM);
+    }
+    const chasmBCenter = Math.round(116 + Math.sin(r * 0.06 + 1.2) * 3.2);
+    for (let c = chasmBCenter - 3; c <= chasmBCenter + 3; c++) {
+      setTile(c, r, TILE_THUNDER_CHASM);
+    }
+  }
+
+  // 4. Bến Linh Chu Stone Pier (west)
+  const dockRow = Math.floor(cfg.dockPosition.y / TILE_SIZE);
+  for (let r = dockRow - 3; r <= dockRow + 3; r++) {
+    for (let c = 11; c <= 23; c++) setTile(c, r, TILE_DOCK_STONE);
+  }
+
+  // 5. Ceremonial Slate Roads & Hanging Stone Suspension Bridges spanning both chasms
+  for (let r = dockRow - 2; r <= dockRow + 2; r++) {
+    for (let c = 22; c <= 170; c++) {
+      const cur = getTile(c, r);
+      setTile(c, r, cur === TILE_THUNDER_CHASM ? TILE_THUNDER_BRIDGE : TILE_THUNDER_ROAD);
+    }
+  }
+  // Additional Northern & Southern Suspension Bridges across Chasm B for fluid exploration
+  for (const bridgeRow of [46, 108]) {
+    for (let r = bridgeRow - 2; r <= bridgeRow + 2; r++) {
+      for (let c = 104; c <= 128; c++) {
+        const cur = getTile(c, r);
+        setTile(c, r, cur === TILE_THUNDER_CHASM ? TILE_THUNDER_BRIDGE : TILE_THUNDER_ROAD);
+      }
+    }
+  }
+
+  // Central Lôi Thần Điện Sanctuary Plaza
+  const safeCol = Math.floor(cfg.safeCenter.x / TILE_SIZE);
+  const safeRow = Math.floor(cfg.safeCenter.y / TILE_SIZE);
+  for (let r = safeRow - 9; r <= safeRow + 8; r++) {
+    for (let c = safeCol - 11; c <= safeCol + 11; c++) {
+      setTile(c, r, TILE_THUNDER_ROAD);
+    }
+  }
+
+  // Northern Ceremonial Avenue climbing to Lôi Đế Đàn
+  const bossCol = Math.floor(cfg.bossAltarCenter.x / TILE_SIZE);
+  const bossRow = Math.floor(cfg.bossAltarCenter.y / TILE_SIZE);
+  for (let r = bossRow + 8; r <= safeRow; r++) {
+    for (let c = bossCol - 2; c <= bossCol + 2; c++) {
+      setTile(c, r, TILE_THUNDER_ROAD);
+    }
+  }
+  // Connector road from central sanctuary eastward to northern avenue
+  for (let r = safeRow - 2; r <= safeRow + 2; r++) {
+    for (let c = safeCol; c <= bossCol + 2; c++) {
+      setTile(c, r, TILE_THUNDER_ROAD);
+    }
+  }
+
+  // 6. North Lôi Đế Đàn (Thunder Emperor Boss Arena)
+  for (let r = bossRow - 12; r <= bossRow + 12; r++) {
+    for (let c = bossCol - 16; c <= bossCol + 16; c++) {
+      const dist = Math.hypot((c - bossCol) * 0.78, r - bossRow);
+      if (dist <= 11.4) {
+        const isRune =
+          (dist >= 5.2 && dist <= 6.2) ||
+          Math.abs(c - bossCol) === Math.abs(r - bossRow);
+        setTile(c, r, isRune ? TILE_THUNDER_RUNE : TILE_THUNDER_ALTAR);
+      }
+    }
+  }
+
+  // 7. Ground micro-decals (sparks & cracks)
+  for (let r = 2; r < rows - 2; r++) {
+    for (let c = 2; c < cols - 2; c++) {
+      const t = getTile(c, r);
+      const h = deterministicHash(c * 17, r * 29);
+      if (t === TILE_THUNDER_STONE && h > 0.80) decals[r * cols + c] = DECAL_THUNDER_SPARK;
+      else if (t === TILE_THUNDER_ROAD && h > 0.87) decals[r * cols + c] = DECAL_STONE_CRACK;
+    }
+  }
+
+  // 8. Props & Thunder Architecture (strict Y-sorting + foundation hitboxes)
+  const props: WorldProp[] = [];
+  let propId = 1;
+  const addProp = (p: Omit<WorldProp, 'id'>) => props.push({ id: `lm_prop_${propId++}`, ...p });
+
+  // Linh Chu docked at western cloud-sea pier
+  addProp({
+    kind: 'spirit_ship',
+    x: cfg.dockShipPosition.x,
+    y: cfg.dockShipPosition.y,
+    radius: 0,
+    glowColor: 'rgba(168, 85, 247, 0.34)',
+    glowRadius: 96,
+  });
+
+  // Lôi Thần Điện (Majestic central Thunder God Temple with purple-gold roof!)
+  addProp({
+    kind: 'thunder_temple',
+    x: cfg.safeCenter.x,
+    y: cfg.safeCenter.y - 110,
+    radius: 0,
+    colliderW: 196,
+    colliderH: 56,
+    colliderOffsetY: -18,
+    glowColor: 'rgba(168, 85, 247, 0.36)',
+    glowRadius: 138,
+  });
+
+  // Paired Cột Dẫn Lôi (Tall Lightning Rods flanking paths — pairs emit live crackling arcs!)
+  const rodPairs: Array<[number, number, number, number]> = [
+    // Flanking Lôi Thần Điện sanctuary & western bridgehead
+    [2340, 2240, 2340, 2560],
+    [2780, 2240, 2780, 2560],
+    [1640, 2290, 1640, 2510],
+    [1200, 2290, 1200, 2510],
+    // Flanking eastern suspension bridges
+    [3460, 2290, 3460, 2510],
+    [3960, 2290, 3960, 2510],
+    [3460, 1360, 3460, 1580],
+    [3960, 1360, 3960, 1580],
+    // Northern approach to Lôi Đế Đàn
+    [3030, 1920, 3290, 1920],
+    [3030, 1640, 3290, 1640],
+    [3030, 1360, 3290, 1360],
+  ];
+  for (const [x1, y1, x2, y2] of rodPairs) {
+    addProp({
+      kind: 'lightning_rod',
+      x: x1,
+      y: y1,
+      radius: 14,
+      glowColor: 'rgba(56, 189, 248, 0.42)',
+      glowRadius: 68,
+    });
+    addProp({
+      kind: 'lightning_rod',
+      x: x2,
+      y: y2,
+      radius: 14,
+      glowColor: 'rgba(168, 85, 247, 0.42)',
+      glowRadius: 68,
+    });
+  }
+
+  // Ring of Lightning Rods & Magnetic Boulders framing Lôi Đế Đàn
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2 + 0.3;
+    if (ang > Math.PI * 0.35 && ang < Math.PI * 0.65) continue;
+    const px = cfg.bossAltarCenter.x + Math.cos(ang) * 410;
+    const py = cfg.bossAltarCenter.y + Math.sin(ang) * 300;
+    addProp({
+      kind: i % 2 === 0 ? 'lightning_rod' : 'magnetic_boulder',
+      x: Math.round(px),
+      y: Math.round(py),
+      radius: 16,
+      glowColor: i % 2 === 0 ? 'rgba(56, 189, 248, 0.40)' : 'rgba(192, 132, 252, 0.32)',
+      glowRadius: 72,
+    });
+  }
+
+  // Cliff Cave Abodes (Động Phủ Lôi Sơn)
+  const caves: Array<[number, number]> = [
+    [1920, 780],
+    [5240, 820],
+    [5220, 3920],
+  ];
+  for (const [cx, cy] of caves) {
+    addProp({
+      kind: 'cave_abode',
+      x: cx,
+      y: cy,
+      radius: 0,
+      colliderW: 110,
+      colliderH: 36,
+      colliderOffsetY: -12,
+      glowColor: 'rgba(168, 85, 247, 0.40)',
+      glowRadius: 108,
+    });
+  }
+
+  // Scattered Tử Lôi Mộc (Purple Thunder Trees) & Levitating Magnetic Boulders across mountain peaks
+  for (let r = 8; r < rows - 6; r += 5) {
+    for (let c = 19; c < cols - 5; c += 6) {
+      const h = deterministicHash(c * 19, r * 11);
+      if (h < 0.46) continue;
+      const x = c * TILE_SIZE + Math.round((h - 0.5) * 50);
+      const y = r * TILE_SIZE + Math.round((deterministicHash(r, c) - 0.5) * 46);
+      const tile = getTile(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE));
+      if (tile !== TILE_THUNDER_STONE && tile !== TILE_THUNDER_CRACK) continue;
+      if (Math.hypot(x - cfg.safeCenter.x, y - cfg.safeCenter.y) < 420) continue;
+      if (Math.hypot(x - cfg.bossAltarCenter.x, y - cfg.bossAltarCenter.y) < 490) continue;
+      if (caves.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < 170)) continue;
+      if (cfg.monsterSpawns.some((m) => Math.hypot(m.x - x, m.y - y) < 98)) continue;
+
+      if (h > 0.72) {
+        addProp({
+          kind: 'purple_thunder_tree',
+          x,
+          y,
+          radius: 17,
+          glowColor: 'rgba(168, 85, 247, 0.28)',
+          glowRadius: 56,
+        });
+      } else {
+        addProp({
+          kind: 'magnetic_boulder',
+          x,
+          y,
+          radius: 15,
+          glowColor: 'rgba(56, 189, 248, 0.24)',
+          glowRadius: 42,
+        });
+      }
+    }
+  }
+
+  // 9. Gatherable Thunder Mountain Resources (Mỏ Lôi Tinh Thạch & Tử Lôi Linh Thảo)
+  const resources: ResourceNodeConfig[] = [
+    { id: 'lm_res_1', kind: 'spirit_ore_node', name: 'Mỏ Lôi Tinh Thạch', x: 2940, y: 2320, rewardStones: 56, rewardTuVi: 68, accentColor: '#c084fc' },
+    { id: 'lm_res_2', kind: 'spirit_herb_node', name: 'Tử Lôi Linh Thảo', x: 2960, y: 2540, rewardStones: 42, rewardTuVi: 82, accentColor: '#38bdf8' },
+    { id: 'lm_res_3', kind: 'spirit_ore_node', name: 'Mỏ Lôi Tinh Thạch', x: 2140, y: 2120, rewardStones: 58, rewardTuVi: 70, accentColor: '#c084fc' },
+    { id: 'lm_res_4', kind: 'spirit_ore_node', name: 'Mỏ Tử Điện Tinh Khoáng', x: 3320, y: 2120, rewardStones: 62, rewardTuVi: 74, accentColor: '#38bdf8' },
+    { id: 'lm_res_5', kind: 'spirit_herb_node', name: 'Tử Lôi Linh Thảo', x: 3420, y: 2740, rewardStones: 44, rewardTuVi: 86, accentColor: '#c084fc' },
+    { id: 'lm_res_6', kind: 'spirit_ore_node', name: 'Mỏ Lôi Tinh Thạch', x: 4240, y: 2240, rewardStones: 64, rewardTuVi: 76, accentColor: '#c084fc' },
+    { id: 'lm_res_7', kind: 'spirit_herb_node', name: 'Cửu Thiên Lôi Chi', x: 4480, y: 2720, rewardStones: 48, rewardTuVi: 92, accentColor: '#38bdf8' },
+    { id: 'lm_res_8', kind: 'spirit_ore_node', name: 'Mỏ Lôi Tinh Thạch', x: 4860, y: 1840, rewardStones: 66, rewardTuVi: 78, accentColor: '#c084fc' },
+    { id: 'lm_res_9', kind: 'spirit_herb_node', name: 'Tử Lôi Linh Thảo', x: 4920, y: 2940, rewardStones: 48, rewardTuVi: 90, accentColor: '#38bdf8' },
+    { id: 'lm_res_10', kind: 'spirit_ore_node', name: 'Mỏ Tử Điện Tinh Khoáng', x: 5440, y: 2480, rewardStones: 70, rewardTuVi: 82, accentColor: '#c084fc' },
+    { id: 'lm_res_11', kind: 'spirit_herb_node', name: 'Cửu Thiên Lôi Chi', x: 4640, y: 3640, rewardStones: 46, rewardTuVi: 88, accentColor: '#38bdf8' },
+    { id: 'lm_res_12', kind: 'spirit_ore_node', name: 'Mỏ Lôi Tinh Thạch', x: 2660, y: 3560, rewardStones: 62, rewardTuVi: 74, accentColor: '#c084fc' },
+    { id: 'lm_res_13', kind: 'spirit_ore_node', name: 'Mỏ Lôi Tinh Thạch', x: 2480, y: 1180, rewardStones: 66, rewardTuVi: 80, accentColor: '#38bdf8' },
+    { id: 'lm_res_14', kind: 'spirit_herb_node', name: 'Cửu Thiên Lôi Chi', x: 3840, y: 1180, rewardStones: 50, rewardTuVi: 94, accentColor: '#c084fc' },
+    { id: 'lm_res_15', kind: 'spirit_ore_node', name: 'Lôi Tinh Động Phủ', x: 1960, y: 920, rewardStones: 68, rewardTuVi: 84, accentColor: '#c084fc' },
+    { id: 'lm_res_16', kind: 'spirit_ore_node', name: 'Lôi Tinh Động Phủ', x: 5180, y: 980, rewardStones: 72, rewardTuVi: 86, accentColor: '#38bdf8' },
+  ];
+
+  return { zoneId: cfg.id, cols, rows, width, height, tiles, decals, props, resources };
+}
+
+// ---------------------------------------------------------------------------
+// ZONE 6: U MINH CỔ THÀNH (6000 x 4500 px · Cảnh giới Luyện Hư!)
+// ---------------------------------------------------------------------------
+function generateUMinhCoThanh(cfg: PlayableZoneConfig): WorldMapData {
+  const { cols, rows, width, height } = cfg;
+  const tiles = new Uint8Array(cols * rows);
+  const decals = new Uint8Array(cols * rows);
+
+  const setTile = (c: number, r: number, t: number) => {
+    if (c >= 0 && c < cols && r >= 0 && r < rows) tiles[r * cols + c] = t;
+  };
+  const getTile = (c: number, r: number): number => {
+    if (c < 0 || c >= cols || r < 0 || r >= rows) return TILE_GHOST_BRICK;
+    return tiles[r * cols + c];
+  };
+
+  tiles.fill(TILE_GHOST_BRICK);
+
+  // 1. Western Eerie Cloud-Sea
+  for (let r = 0; r < rows; r++) {
+    const shoreCol = Math.round(14 + Math.sin(r * 0.09) * 2.0);
+    for (let c = 0; c <= shoreCol; c++) setTile(c, r, TILE_CLOUD_WATER);
+  }
+
+  // 2. Sông Vong Xuyên (Luminous Emerald-Violet Underworld River cutting across the city!)
+  const riverCenterCol = (r: number) => Math.round(115 + Math.sin(r * 0.065) * 4.5);
+  for (let r = 0; r < rows; r++) {
+    const rc = riverCenterCol(r);
+    for (let c = rc - 4; c <= rc + 4; c++) {
+      setTile(c, r, TILE_VONG_XUYEN);
+    }
+  }
+
+  // 3. Bến Linh Chu Stone Pier
+  const dockRow = Math.floor(cfg.dockPosition.y / TILE_SIZE);
+  for (let r = dockRow - 3; r <= dockRow + 3; r++) {
+    for (let c = 11; c <= 23; c++) setTile(c, r, TILE_DOCK_STONE);
+  }
+
+  // 4. Main Ancient Ghost Boulevard + Cầu Nại Hà (3 grand stone bridges over Sông Vong Xuyên)
+  for (let r = dockRow - 2; r <= dockRow + 2; r++) {
+    for (let c = 22; c <= 170; c++) {
+      const cur = getTile(c, r);
+      setTile(c, r, cur === TILE_VONG_XUYEN ? TILE_NAI_HA_BRIDGE : TILE_GHOST_ROAD);
+    }
+  }
+  for (const bridgeRow of [46, 108]) {
+    for (let r = bridgeRow - 2; r <= bridgeRow + 2; r++) {
+      for (let c = 104; c <= 128; c++) {
+        const cur = getTile(c, r);
+        setTile(c, r, cur === TILE_VONG_XUYEN ? TILE_NAI_HA_BRIDGE : TILE_GHOST_ROAD);
+      }
+    }
+  }
+
+  // Diêm La Cổ Điện Sanctuary Courtyard
+  const safeCol = Math.floor(cfg.safeCenter.x / TILE_SIZE);
+  const safeRow = Math.floor(cfg.safeCenter.y / TILE_SIZE);
+  for (let r = safeRow - 8; r <= safeRow + 7; r++) {
+    for (let c = safeCol - 10; c <= safeCol + 10; c++) {
+      setTile(c, r, TILE_GHOST_ROAD);
+    }
+  }
+
+  // Northern Ghost Street leading to Diêm La Đàn
+  const bossCol = Math.floor(cfg.bossAltarCenter.x / TILE_SIZE);
+  const bossRow = Math.floor(cfg.bossAltarCenter.y / TILE_SIZE);
+  for (let r = bossRow + 8; r <= safeRow; r++) {
+    for (let c = bossCol - 2; c <= bossCol + 2; c++) {
+      setTile(c, r, TILE_GHOST_ROAD);
+    }
+  }
+
+  // 5. North Diêm La Đàn (U Minh Quỷ Vương Boss Arena)
+  for (let r = bossRow - 12; r <= bossRow + 12; r++) {
+    for (let c = bossCol - 16; c <= bossCol + 16; c++) {
+      const dist = Math.hypot((c - bossCol) * 0.78, r - bossRow);
+      if (dist <= 11.4) {
+        const isRune =
+          (dist >= 5.2 && dist <= 6.2) ||
+          (dist >= 9.0 && dist <= 9.8);
+        setTile(c, r, isRune ? TILE_GHOST_RUNE : TILE_GHOST_ALTAR);
+      }
+    }
+  }
+
+  // 6. Cracked ancient flagstone decals
+  for (let r = 2; r < rows - 2; r++) {
+    for (let c = 2; c < cols - 2; c++) {
+      const t = getTile(c, r);
+      const h = deterministicHash(c * 23, r * 19);
+      if ((t === TILE_GHOST_BRICK || t === TILE_GHOST_ROAD) && h > 0.78) {
+        decals[r * cols + c] = DECAL_GHOST_CRACK;
+      }
+    }
+  }
+
+  // 7. Props & Ghost City Architecture (Y-sorting + foundation hitboxes + walkable gates)
+  const props: WorldProp[] = [];
+  let propId = 1;
+  const addProp = (p: Omit<WorldProp, 'id'>) => props.push({ id: `um_prop_${propId++}`, ...p });
+
+  // Linh Chu docked at western misty pier
+  addProp({
+    kind: 'spirit_ship',
+    x: cfg.dockShipPosition.x,
+    y: cfg.dockShipPosition.y,
+    radius: 0,
+    glowColor: 'rgba(45, 212, 191, 0.34)',
+    glowRadius: 96,
+  });
+
+  // U Minh Thành Môn (Monumental half-ruined ancient city gates — walkable center N-S archways!)
+  addProp({
+    kind: 'ghost_city_gate',
+    x: 1840,
+    y: 2620,
+    radius: 0,
+    archHalfGap: 52,
+    archPillarRadius: 20,
+    glowColor: 'rgba(45, 212, 191, 0.30)',
+    glowRadius: 108,
+  });
+  addProp({
+    kind: 'ghost_city_gate',
+    x: 3160,
+    y: 1980,
+    radius: 0,
+    archHalfGap: 52,
+    archPillarRadius: 20,
+    glowColor: 'rgba(45, 212, 191, 0.28)',
+    glowRadius: 104,
+  });
+
+  // Diêm La Cổ Điện (Black-roofed jade-trimmed Underworld Palace!)
+  addProp({
+    kind: 'yama_palace',
+    x: cfg.safeCenter.x,
+    y: cfg.safeCenter.y - 112,
+    radius: 0,
+    colliderW: 200,
+    colliderH: 56,
+    colliderOffsetY: -18,
+    glowColor: 'rgba(45, 212, 191, 0.36)',
+    glowRadius: 138,
+  });
+
+  // Rows of Abandoned Ancient Houses along the old ghost city streets
+  const abandonedHouses: Array<[number, number]> = [
+    [1520, 2140],
+    [2140, 2140],
+    [1520, 2660],
+    [2140, 2660],
+    [2620, 2140],
+    [2960, 2140],
+    [2620, 2660],
+    [2960, 2660],
+    [4320, 2140],
+    [4680, 2140],
+    [4320, 2660],
+    [4680, 2660],
+    [2740, 1620],
+    [3580, 1620],
+  ];
+  for (const [hx, hy] of abandonedHouses) {
+    addProp({
+      kind: 'abandoned_house',
+      x: hx,
+      y: hy,
+      radius: 0,
+      colliderW: 102,
+      colliderH: 38,
+      colliderOffsetY: -12,
+    });
+  }
+
+  // Đèn Lồng U Hỏa (Eerie blue-cyan spectral street lanterns lining the old street & Cầu Nại Hà!)
+  const ghostLanterns: Array<[number, number]> = [
+    [1180, 2310], [1180, 2490],
+    [1460, 2310], [1460, 2490],
+    [1720, 2310], [1720, 2490],
+    [1980, 2310], [1980, 2490],
+    [2240, 2310], [2240, 2490],
+    [2560, 2310], [2560, 2490],
+    [2880, 2310], [2880, 2490],
+    [3420, 2310], [3420, 2490],
+    [3960, 2310], [3960, 2490],
+    [3060, 1880], [3260, 1880],
+    [3060, 1540], [3260, 1540],
+  ];
+  for (const [lx, ly] of ghostLanterns) {
+    addProp({
+      kind: 'ghost_lantern',
+      x: lx,
+      y: ly,
+      radius: 10,
+      glowColor: 'rgba(56, 189, 248, 0.44)',
+      glowRadius: 68,
+    });
+  }
+
+  // Chipped Ancient Stone Statues framing gates, palace & Diêm La Đàn
+  const statues: Array<[number, number]> = [
+    [1250, 2260], [1250, 2540],
+    [1680, 2240], [2000, 2240],
+    [3360, 2240], [3360, 2560],
+    [4040, 2240], [4040, 2560],
+    [2980, 1340], [3340, 1340],
+  ];
+  for (const [sx, sy] of statues) {
+    addProp({
+      kind: 'broken_statue',
+      x: sx,
+      y: sy,
+      radius: 16,
+    });
+  }
+
+  // Ring of Statues & Ghost Lanterns around Diêm La Đàn
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2 + 0.3;
+    if (ang > Math.PI * 0.35 && ang < Math.PI * 0.65) continue;
+    const px = cfg.bossAltarCenter.x + Math.cos(ang) * 410;
+    const py = cfg.bossAltarCenter.y + Math.sin(ang) * 300;
+    addProp({
+      kind: i % 2 === 0 ? 'broken_statue' : 'ghost_lantern',
+      x: Math.round(px),
+      y: Math.round(py),
+      radius: 15,
+      glowColor: i % 2 === 1 ? 'rgba(56, 189, 248, 0.45)' : 'rgba(45, 212, 191, 0.22)',
+      glowRadius: 72,
+    });
+  }
+
+  // Vivid Crimson Bỉ Ngạn Hoa (Red Spider Lily) flower carpets blanketing BOTH banks of Sông Vong Xuyên!
+  for (let r = 8; r < rows - 8; r += 3) {
+    const rc = riverCenterCol(r);
+    for (const side of [-1, 1]) {
+      const bankCol = rc + side * 6;
+      const t = getTile(bankCol, r);
+      if (t !== TILE_GHOST_BRICK) continue;
+      const fx = bankCol * TILE_SIZE + Math.round((deterministicHash(bankCol, r) - 0.5) * 18);
+      const fy = r * TILE_SIZE + 16;
+      addProp({
+        kind: 'spider_lily_patch',
+        x: fx,
+        y: fy,
+        radius: 0,
+        sortYOffset: -10,
+      });
+    }
+  }
+
+  // Cave Abodes along cliff edges
+  const caves: Array<[number, number]> = [
+    [1520, 780],
+    [5240, 820],
+    [5220, 3920],
+  ];
+  for (const [cx, cy] of caves) {
+    addProp({
+      kind: 'cave_abode',
+      x: cx,
+      y: cy,
+      radius: 0,
+      colliderW: 110,
+      colliderH: 36,
+      colliderOffsetY: -12,
+      glowColor: 'rgba(45, 212, 191, 0.38)',
+      glowRadius: 108,
+    });
+  }
+
+  // Scattered ruined statues, withered willows & spider lilies across outer city wards
+  for (let r = 10; r < rows - 8; r += 6) {
+    for (let c = 20; c < cols - 6; c += 7) {
+      const h = deterministicHash(c * 13, r * 23);
+      if (h < 0.52) continue;
+      const x = c * TILE_SIZE + Math.round((h - 0.5) * 48);
+      const y = r * TILE_SIZE + Math.round((deterministicHash(r, c) - 0.5) * 44);
+      if (getTile(Math.floor(x / TILE_SIZE), Math.floor(y / TILE_SIZE)) !== TILE_GHOST_BRICK) continue;
+      if (Math.hypot(x - cfg.safeCenter.x, y - cfg.safeCenter.y) < 420) continue;
+      if (Math.hypot(x - cfg.bossAltarCenter.x, y - cfg.bossAltarCenter.y) < 490) continue;
+      if (abandonedHouses.some(([hx, hy]) => Math.hypot(hx - x, hy - y) < 120)) continue;
+      if (cfg.monsterSpawns.some((m) => Math.hypot(m.x - x, m.y - y) < 98)) continue;
+
+      if (h > 0.84) {
+        addProp({ kind: 'abandoned_house', x, y, radius: 0, colliderW: 96, colliderH: 36, colliderOffsetY: -12 });
+      } else if (h > 0.68) {
+        addProp({ kind: 'broken_statue', x, y, radius: 15 });
+      } else {
+        addProp({ kind: 'weeping_willow', x, y, radius: 17 });
+      }
+    }
+  }
+
+  // 8. Gatherable Ghost City Resources (U Minh Thảo & Mỏ Hồn Tinh Thạch)
+  const resources: ResourceNodeConfig[] = [
+    { id: 'um_res_1', kind: 'spirit_herb_node', name: 'U Minh Thảo', x: 2460, y: 2290, rewardStones: 52, rewardTuVi: 96, accentColor: '#2dd4bf' },
+    { id: 'um_res_2', kind: 'spirit_ore_node', name: 'Mỏ Hồn Tinh Thạch', x: 2520, y: 2540, rewardStones: 72, rewardTuVi: 84, accentColor: '#38bdf8' },
+    { id: 'um_res_3', kind: 'spirit_herb_node', name: 'Bỉ Ngạn Linh Thảo', x: 3440, y: 2140, rewardStones: 56, rewardTuVi: 102, accentColor: '#fb7185' },
+    { id: 'um_res_4', kind: 'spirit_herb_node', name: 'U Minh Thảo', x: 3440, y: 2740, rewardStones: 56, rewardTuVi: 102, accentColor: '#2dd4bf' },
+    { id: 'um_res_5', kind: 'spirit_ore_node', name: 'Mỏ Hồn Tinh Thạch', x: 4040, y: 2180, rewardStones: 76, rewardTuVi: 88, accentColor: '#38bdf8' },
+    { id: 'um_res_6', kind: 'spirit_herb_node', name: 'U Minh Thảo', x: 4220, y: 2740, rewardStones: 58, rewardTuVi: 106, accentColor: '#2dd4bf' },
+    { id: 'um_res_7', kind: 'spirit_herb_node', name: 'Bỉ Ngạn Linh Thảo', x: 4680, y: 2240, rewardStones: 60, rewardTuVi: 110, accentColor: '#fb7185' },
+    { id: 'um_res_8', kind: 'spirit_ore_node', name: 'Mỏ U Minh Tinh Khoáng', x: 4920, y: 1740, rewardStones: 80, rewardTuVi: 94, accentColor: '#38bdf8' },
+    { id: 'um_res_9', kind: 'spirit_herb_node', name: 'U Minh Thảo', x: 4960, y: 2940, rewardStones: 60, rewardTuVi: 110, accentColor: '#2dd4bf' },
+    { id: 'um_res_10', kind: 'spirit_ore_node', name: 'Mỏ Hồn Tinh Thạch', x: 5420, y: 2480, rewardStones: 84, rewardTuVi: 98, accentColor: '#38bdf8' },
+    { id: 'um_res_11', kind: 'spirit_herb_node', name: 'U Minh Thảo', x: 4640, y: 3640, rewardStones: 58, rewardTuVi: 106, accentColor: '#2dd4bf' },
+    { id: 'um_res_12', kind: 'spirit_ore_node', name: 'Mỏ U Minh Tinh Khoáng', x: 2660, y: 3560, rewardStones: 76, rewardTuVi: 90, accentColor: '#38bdf8' },
+    { id: 'um_res_13', kind: 'spirit_herb_node', name: 'Bỉ Ngạn Linh Thảo', x: 2480, y: 1180, rewardStones: 62, rewardTuVi: 114, accentColor: '#fb7185' },
+    { id: 'um_res_14', kind: 'spirit_ore_node', name: 'Mỏ Hồn Tinh Thạch', x: 3840, y: 1180, rewardStones: 80, rewardTuVi: 96, accentColor: '#38bdf8' },
+    { id: 'um_res_15', kind: 'spirit_herb_node', name: 'U Minh Thảo Động Phủ', x: 1560, y: 920, rewardStones: 64, rewardTuVi: 118, accentColor: '#2dd4bf' },
+    { id: 'um_res_16', kind: 'spirit_ore_node', name: 'Hồn Tinh Động Phủ', x: 5180, y: 980, rewardStones: 86, rewardTuVi: 100, accentColor: '#38bdf8' },
+  ];
+
+  return { zoneId: cfg.id, cols, rows, width, height, tiles, decals, props, resources };
+}
+
 export function getWorldMap(zoneId: PlayableZoneId = 'thanh_van_chau'): WorldMapData {
   const cached = mapCache.get(zoneId);
   if (cached) return cached;
@@ -1272,6 +1888,10 @@ export function getWorldMap(zoneId: PlayableZoneId = 'thanh_van_chau'): WorldMap
     generated = generateXichHoaHoangMac(XICH_HOA_CONFIG);
   } else if (zoneId === 'van_doc_dam_lay') {
     generated = generateVanDocDamLay(VAN_DOC_CONFIG);
+  } else if (zoneId === 'loi_minh_son_mach') {
+    generated = generateLoiMinhSonMach(LOI_MINH_CONFIG);
+  } else if (zoneId === 'u_minh_co_thanh') {
+    generated = generateUMinhCoThanh(U_MINH_CONFIG);
   } else {
     generated = generateThanhVanChau(THANH_VAN_CONFIG);
   }
@@ -1288,7 +1908,9 @@ export function isPointBlockedByTerrain(x: number, y: number, map: WorldMapData)
     tile === TILE_WATER ||
     tile === TILE_CLOUD_WATER ||
     tile === TILE_LAVA ||
-    tile === TILE_POISON_WATER
+    tile === TILE_POISON_WATER ||
+    tile === TILE_THUNDER_CHASM ||
+    tile === TILE_VONG_XUYEN
   ) {
     return true;
   }

@@ -51,14 +51,18 @@ import {
   TILE_LAVA,
   TILE_POISON_WATER,
   TILE_SIZE,
+  TILE_THUNDER_CHASM,
+  TILE_VONG_XUYEN,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from './worldMap';
 import {
   HUYEN_BANG_CONFIG,
   IMMORTAL_ISLANDS,
+  LOI_MINH_CONFIG,
   LOWER_REALM_ZONES,
   THANH_VAN_CONFIG,
+  U_MINH_CONFIG,
   VAN_DOC_CONFIG,
   XICH_HOA_CONFIG,
 } from './zoneConfig';
@@ -90,14 +94,17 @@ test('expanded 6000x4500 Thanh Vân Châu classifies Bến Linh Chu, Thanh Vân 
   assert.equal(altar.isSafeZone, false);
 });
 
-test('Zones 1-4 (6000x4500) and World Map config expose 7 Lower Realm zones with 4 unlocked, Immortal Islands, and valid regions', () => {
+test('Zones 1-6 (6000x4500) and World Map config expose 7 Lower Realm zones with 6 unlocked, Immortal Islands, and valid regions', () => {
   assert.equal(LOWER_REALM_ZONES.length, 7);
-  assert.equal(LOWER_REALM_ZONES.filter((z) => z.unlocked).length, 4);
+  assert.equal(LOWER_REALM_ZONES.filter((z) => z.unlocked).length, 6);
   assert.equal(LOWER_REALM_ZONES[0].id, 'thanh_van_chau');
   assert.equal(LOWER_REALM_ZONES[1].id, 'huyen_bang_coc');
   assert.equal(LOWER_REALM_ZONES[2].id, 'xich_hoa_hoang_mac');
   assert.equal(LOWER_REALM_ZONES[3].id, 'van_doc_dam_lay');
+  assert.equal(LOWER_REALM_ZONES[4].id, 'loi_minh_son_mach');
+  assert.equal(LOWER_REALM_ZONES[5].id, 'u_minh_co_thanh');
   assert.equal(LOWER_REALM_ZONES[6].id, 'dang_tien_dai');
+  assert.equal(LOWER_REALM_ZONES[6].unlocked, false);
   assert.ok(IMMORTAL_ISLANDS.length >= 5);
 
   const iceMap = getWorldMap('huyen_bang_coc');
@@ -730,6 +737,118 @@ test('Zone 3 Xích Hỏa Hoang Mạc and Zone 4 Vạn Độc Đầm Lầy featur
   assert.equal(net.getRemotePlayers().length, 7);
   net.disconnect();
 });
+
+test('Zone 5 Lôi Minh Sơn Mạch and Zone 6 U Minh Cổ Thành feature 6000x4500 maps, chasms/Vong Xuyên, high-tier bosses, wildlife, and Hóa Thần/Luyện Hư bots', () => {
+  // Zone 5: Lôi Minh Sơn Mạch
+  const z5 = getWorldMap('loi_minh_son_mach');
+  assert.equal(z5.width, 6000);
+  assert.equal(z5.height, 4500);
+  assert.ok(z5.resources.length >= 16);
+  for (const kind of [
+    'thunder_temple',
+    'lightning_rod',
+    'purple_thunder_tree',
+    'magnetic_boulder',
+    'spirit_ship',
+  ] as const) {
+    assert.ok(z5.props.some((p) => p.kind === kind), `Zone 5 should contain ${kind}`);
+  }
+  const chasmIdx = z5.tiles.findIndex((t, idx) => {
+    if (t !== TILE_THUNDER_CHASM) return false;
+    const c = idx % z5.cols;
+    const r = Math.floor(idx / z5.cols);
+    return c >= 4 && c < z5.cols - 4 && r >= 4 && r < z5.rows - 4;
+  });
+  assert.ok(chasmIdx >= 0, 'Zone 5 should contain interior misty mountain chasm tiles');
+  const chasmX = (chasmIdx % z5.cols) * TILE_SIZE + 16;
+  const chasmY = Math.floor(chasmIdx / z5.cols) * TILE_SIZE + 16;
+  assert.equal(isPointBlockedByTerrain(chasmX, chasmY, z5), true, 'mountain chasm blocks walking on foot');
+  assert.equal(isPointBlockedByFlightTerrain(chasmX, chasmY, z5), false, 'Ngự Kiếm Phi Hành glides over chasms');
+
+  assert.equal(getEnemyArchetype('thunder_ape'), 'melee');
+  assert.equal(getEnemyArchetype('thunder_golem'), 'ranged');
+  assert.equal(getEnemyArchetype('thunder_emperor_boss'), 'boss');
+  assert.ok(LOI_MINH_CONFIG.monsterSpawns.some((s) => s.kind === 'thunder_ape'));
+  assert.ok(LOI_MINH_CONFIG.monsterSpawns.some((s) => s.kind === 'thunder_golem'));
+  assert.equal(getRegionAt(LOI_MINH_CONFIG.safeCenter.x, LOI_MINH_CONFIG.safeCenter.y, 'loi_minh_son_mach').isSafeZone, true);
+  assert.equal(getRegionAt(LOI_MINH_CONFIG.bossAltarCenter.x, LOI_MINH_CONFIG.bossAltarCenter.y, 'loi_minh_son_mach').id, 'loi_de_dan');
+
+  // Zone 6: U Minh Cổ Thành
+  const z6 = getWorldMap('u_minh_co_thanh');
+  assert.equal(z6.width, 6000);
+  assert.equal(z6.height, 4500);
+  assert.ok(z6.resources.length >= 16);
+  for (const kind of [
+    'ghost_city_gate',
+    'yama_palace',
+    'broken_statue',
+    'ghost_lantern',
+    'abandoned_house',
+    'spider_lily_patch',
+    'spirit_ship',
+  ] as const) {
+    assert.ok(z6.props.some((p) => p.kind === kind), `Zone 6 should contain ${kind}`);
+  }
+  const ghostGate = z6.props.find((p) => p.kind === 'ghost_city_gate')!;
+  const thruGhostGate = resolvePropCollisions(ghostGate.x, ghostGate.y, 14, z6.props);
+  assert.equal(Math.round(thruGhostGate.x), Math.round(ghostGate.x), 'U Minh Thành Môn center archway should be walkable');
+
+  const riverIdx = z6.tiles.findIndex((t, idx) => {
+    if (t !== TILE_VONG_XUYEN) return false;
+    const c = idx % z6.cols;
+    const r = Math.floor(idx / z6.cols);
+    return c >= 4 && c < z6.cols - 4 && r >= 4 && r < z6.rows - 4;
+  });
+  assert.ok(riverIdx >= 0, 'Zone 6 should contain glowing interior Sông Vong Xuyên river tiles');
+  const riverX = (riverIdx % z6.cols) * TILE_SIZE + 16;
+  const riverY = Math.floor(riverIdx / z6.cols) * TILE_SIZE + 16;
+  assert.equal(isPointBlockedByTerrain(riverX, riverY, z6), true, 'Sông Vong Xuyên blocks walking on foot');
+  assert.equal(isPointBlockedByFlightTerrain(riverX, riverY, z6), false, 'Ngự Kiếm Phi Hành glides over Sông Vong Xuyên');
+
+  assert.equal(getEnemyArchetype('ghost_swordsman'), 'melee');
+  assert.equal(getEnemyArchetype('ghost_mage'), 'ranged');
+  assert.equal(getEnemyArchetype('ghost_king_boss'), 'boss');
+  assert.ok(U_MINH_CONFIG.monsterSpawns.some((s) => s.kind === 'ghost_swordsman'));
+  assert.ok(U_MINH_CONFIG.monsterSpawns.some((s) => s.kind === 'ghost_mage'));
+  assert.equal(getRegionAt(U_MINH_CONFIG.safeCenter.x, U_MINH_CONFIG.safeCenter.y, 'u_minh_co_thanh').isSafeZone, true);
+  assert.equal(getRegionAt(U_MINH_CONFIG.bossAltarCenter.x, U_MINH_CONFIG.bossAltarCenter.y, 'u_minh_co_thanh').id, 'diem_la_dan');
+
+  // High-tier Boss HP scaling strictly climbs across Zones 4 -> 5 -> 6
+  const boss4 = getEnemyStats('poison_serpent_boss');
+  const boss5 = getEnemyStats('thunder_emperor_boss');
+  const boss6 = getEnemyStats('ghost_king_boss');
+  assert.ok(boss5.hp > boss4.hp && boss6.hp > boss5.hp, 'Zone 5 & 6 Boss HP should scale upward');
+
+  // Ambient Wildlife: Zone 5 (Lôi Ưng + Linh Hồ Lôi Điện) & Zone 6 (Quạ Đêm startled into flight + Bướm U Hỏa)
+  const wildlife = new AmbientWildlifeManager('loi_minh_son_mach');
+  const z5Kinds = new Set(wildlife.critters.map((c) => c.kind));
+  assert.equal(z5Kinds.has('thunder_eagle'), true);
+  assert.equal(z5Kinds.has('thunder_fox'), true);
+
+  wildlife.loadZone('u_minh_co_thanh');
+  const z6Kinds = new Set(wildlife.critters.map((c) => c.kind));
+  assert.equal(z6Kinds.has('night_crow'), true);
+  assert.equal(z6Kinds.has('ghost_butterfly'), true);
+  const crow = wildlife.critters.find((c) => c.kind === 'night_crow')!;
+  assert.equal(crow.state, 'idle');
+  wildlife.update(0.05, crow.x + 20, crow.y + 10, 0.1);
+  assert.equal(crow.state, 'fly', 'Quạ Đêm should startle and take flight when player approaches');
+
+  // NetworkManager Hóa Thần (Zone 5) & Luyện Hư (Zone 6) bots
+  const net = new NetworkManager();
+  net.connect('local_player', 'Thanh Phong');
+  net.switchZone('loi_minh_son_mach');
+  const bots5 = net.getRemotePlayers();
+  assert.equal(bots5.length, 7);
+  assert.ok(bots5.every((b) => b.realmName === 'Hóa Thần'));
+
+  net.switchZone('u_minh_co_thanh');
+  const bots6 = net.getRemotePlayers();
+  assert.equal(bots6.length, 7);
+  assert.ok(bots6.every((b) => b.realmName === 'Luyện Hư'));
+  net.disconnect();
+});
+
 
 
 
