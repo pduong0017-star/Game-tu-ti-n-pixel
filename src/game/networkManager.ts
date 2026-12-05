@@ -62,12 +62,22 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
       thanh_van_chau: [
         'Huyết Ma Long sắp hồi sinh, anh em tập hợp Cổ Kiếm Đàn!',
         'Kiếm ý thông thiên — Vạn Kiếm Quy Tông!',
-        'Qua Bến Linh Chu phía Tây bay sang Huyền Băng Cốc săn Băng Phượng nào!',
+        'Bến Linh Chu phía Tây đã mở tuyến sang cả Xích Hỏa Hoang Mạc và Vạn Độc Đầm Lầy!',
       ],
       huyen_bang_coc: [
         'Băng Phượng tại Hàn Băng Tế Đàn phía Bắc cực mạnh, anh em lên hợp lực!',
         'Tinh thể băng nơi đây tụ linh khí rất dồi dào!',
         'Kiếm ý phá băng — Vạn Kiếm Quy Tông!',
+      ],
+      xich_hoa_hoang_mac: [
+        'Hỏa Kỳ Lân tại Hỏa Thần Đàn lao húc để lại vệt lửa rất rát, nhớ Thuấn Bộ né!',
+        'Ngự Kiếm Phi Hành bay thẳng qua sông dung nham quá đã!',
+        'Anh em tập hợp săn Hỏa Kỳ Lân lấy Linh Thạch nào!',
+      ],
+      van_doc_dam_lay: [
+        'Cửu U Độc Xà Vương phun độc hình nón rộng lắm, đứng lệch sang bên nhé!',
+        'Chướng khí Vạn Độc Đầm Lầy nặng thật, cẩn thận mấy vũng độc xanh!',
+        'Kiếm quang phá độc — hợp lực trảm Độc Xà Vương!',
       ],
     },
   },
@@ -82,14 +92,24 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     offsetFromFarm: { x: 0, y: 0 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Cửu Tiêu Lôi Điện tụ linh khí trước Đại Điện nhanh thật~',
-        'Hồ sen cạnh Lương Đình có cả Tiên Hạc và Cá Chép Koi đẹp quá!',
-        'Ai muốn đổi sang Lôi Tu cứ gặp Chưởng Môn Truyền Công ở giữa quảng trường nhé.',
+        'Ngồi Tọa Thiền trong Tụ Linh Trận Quảng Trường hồi linh lực siêu nhanh~',
+        'Tàng Kinh Các 3 tầng và Lò Đan đồng trước Luyện Đan Các đẹp quá!',
+        'Ai muốn test DPS 3 phái cứ đánh thẳng vào Thạch Bi Thí Luyện bên cạnh nhé!',
       ],
       huyen_bang_coc: [
         'Tuyết rơi ở Hàn Băng Điện đẹp quá, tọa thiền tĩnh tâm thật tuyệt~',
         'Lôi Cầu Truy Kích đánh Băng Lang rất hiệu quả đó các đạo hữu!',
-        'Linh Chu đỗ ngay Bến Tuyết Cảng phía Tây để về Thanh Vân Châu đấy.',
+        'Linh Chu đỗ ngay Bến Tuyết Cảng phía Tây để đi khắp 4 châu đấy.',
+      ],
+      xich_hoa_hoang_mac: [
+        'Hỏa Thần Điện giữa biển cát đỏ cam uy nghiêm quá~',
+        'Lôi Tu thả Cửu Thiên Thần Lôi đốt sạch bầy Hỏa Sư cực nhanh!',
+        'Ngoài bãi cát có nhiều Xích Hỏa Linh Thảo và Mỏ Viêm Tinh nhớ thu thập nhé!',
+      ],
+      van_doc_dam_lay: [
+        'Đèn lồng xanh trước Vạn Độc Môn và nấm phát sáng nhìn ma mị thật~',
+        'Cẩn thận đừng giẫm vào hồ độc sủi bọt, đi trên cầu gỗ hoặc bay phi kiếm qua nhé!',
+        'U Minh Độc Thảo mọc đầy quanh đầm lầy, thu thập lên Tu Vi nhanh lắm!',
       ],
     },
   },
@@ -105,13 +125,23 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     phrasesByZone: {
       thanh_van_chau: [
         'Huyết Sát Đao Môn chém một đao rung chuyển Cổ Kiếm Đàn!',
-        'Huyết Ma Long hôm nay rớt nhiều Linh Thạch đấy!',
+        'Vừa test Đại Đao lên Thạch Bi Thí Luyện, DPS nhảy vọt luôn!',
         'Bật Bá Thể Xung Phong rồi né vùng đỏ của Boss ra anh em!',
       ],
       huyen_bang_coc: [
         'Hàn khí của Băng Phượng rát thật, mở Huyết Ma Lãnh Địa lên anh em!',
         'Băng Lang vùng này rớt nhiều Linh Thạch hơn Rừng Trúc hẳn!',
         'Ai dám tỷ thí Đồ Sát với Đại Đao của ta không?',
+      ],
+      xich_hoa_hoang_mac: [
+        'Lửa của Hỏa Kỳ Lân gặp Huyết Ma Cổ Thần Pháp Tướng chỉ có tắt điện!',
+        'Đao Tu tank Hỏa Sư ở tàn tích cổ thành bao trâu!',
+        'Né mưa thiên thạch lửa ở Hỏa Thần Đàn ra anh em ơi!',
+      ],
+      van_doc_dam_lay: [
+        'Huyết Sát Cuồng Đao chém tan bầy Độc Nhện Đầm Lầy!',
+        'Cửu U Độc Xà Vương rớt hàng trăm Linh Thạch, xông lên!',
+        'Bật Kim Quang Hộ Thể Phù rồi lao vào xả sát thương!',
       ],
     },
   },
@@ -126,14 +156,24 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     offsetFromFarm: { x: -160, y: 90 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Rừng Trúc mở rộng ra nhiều bãi quái farm sướng thật!',
-        'Nhớ ghé Linh Dược Tiên Các mua Hồi Xuân Đan trước khi đánh Boss.',
-        'Ngự Kiếm Truy Hồn dọn quái quá mượt!',
+        'Map mở rộng 6000x4500 chạy Ngự Kiếm Phi Hành bao thoáng luôn!',
+        'Nhớ thu thập Linh Thảo và Mỏ Linh Thạch rải rác trong Rừng Trúc nhé.',
+        'Lò Rèn ở Luyện Khí Đường bốc tàn lửa nhìn cực chất!',
       ],
       huyen_bang_coc: [
         'Đàn Băng Lang ở Băng Lâm Tuyết Nguyên đông thật, farm tu vi nhanh quá!',
         'Hàn Băng Tinh Khôi hơi trâu, giữ khoảng cách rồi xả kiếm nhé.',
-        'Bến Linh Chu ở ngay phía Tây nếu cần quay về Thanh Vân Châu.',
+        'Bến Linh Chu ở ngay phía Tây nếu cần bay sang Xích Hỏa Hoang Mạc.',
+      ],
+      xich_hoa_hoang_mac: [
+        'Dung Nham Pháp Sư bắn cầu lửa xa lắm, áp sát dọn nó trước nhé!',
+        'Mỏ Viêm Tinh Linh Thạch bên bờ sông dung nham cho rất nhiều Linh Thạch!',
+        'Sương cát sa mạc và Hỏa Tước bay trên trời sống động thật!',
+      ],
+      van_doc_dam_lay: [
+        'Hoa Ăn Thịt Phun Độc tầm bắn xa, né đạn độc rồi áp sát chém!',
+        'Mấy chú Cóc Linh và Chuồn Chuồn Độc quanh nấm phát sáng thú vị ghê!',
+        'Bích Ngọc Linh Thạch ở đây cho thưởng cao hơn các khu trước nhiều!',
       ],
     },
   },
@@ -148,14 +188,24 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     offsetFromFarm: { x: 180, y: -60 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Cửu Thiên Thần Lôi giáng xuống Cổ Kiếm Đàn cực đã mắt!',
-        'Cổng Tam Quan và Đại Điện Thanh Vân Trấn nhìn uy nghi thật sự!',
+        'Kiếm Trủng trên đường lên Cổ Kiếm Đàn đầy cổ kiếm tỏa kiếm khí ngầu quá!',
+        'Phường Thị Vạn Bảo Lâu đèn lồng sáng rực cả góc trấn!',
         'Lên Cổ Kiếm Đàn hợp lực trảm Yêu Vương nào!',
       ],
       huyen_bang_coc: [
         'Gọi Cửu Thiên Thần Lôi phá lớp băng của Băng Phượng cực đã tay!',
         'Lên Hàn Băng Tế Đàn săn Băng Phượng nào anh em!',
         'Mấy chú Tuyết Hồ ở Huyền Băng Cốc dễ thương quá!',
+      ],
+      xich_hoa_hoang_mac: [
+        'Cửu Tiêu Lôi Thần Pháp Tướng giáng sét xuống Hỏa Thần Đàn cực đã mắt!',
+        'Hỏa Sư lao tới nhanh lắm, thả Định Thân Phù khóa chân nó lại!',
+        'Qua cầu đá cổ phía Đông có rất nhiều bãi quái và mỏ khoáng!',
+      ],
+      van_doc_dam_lay: [
+        'Lôi Trì Lãnh Địa đốt sạch chướng khí ở Cửu U Độc Đàn!',
+        'Thấy Cửu U Độc Xà Vương hiện vòng đỏ thì lướt Thuấn Bộ ngay!',
+        'Vạn Độc Đầm Lầy đúng chuẩn địa bàn Nguyên Anh, thưởng cực hậu hĩnh!',
       ],
     },
   },
@@ -170,14 +220,24 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
     offsetFromFarm: { x: 0, y: 0 },
     phrasesByZone: {
       thanh_van_chau: [
-        'Hoa đào bay quanh Thanh Vân Trấn lãng mạn quá~',
-        'Mọi người nhớ ra Bến Linh Chu phía Tây đi thử Huyền Băng Cốc nhé!',
+        'Ngồi thiền giữa Tụ Linh Trận Quảng Trường nhìn hào quang đẹp quá~',
+        'Rìa bản đồ còn có cả mấy cửa hang Động Phủ phát sáng huyền bí nữa!',
         'Gặp Chưởng Môn Truyền Công trước Đại Điện để thử đủ 3 môn phái nha!',
       ],
       huyen_bang_coc: [
         'Huyền Băng Cốc mát lạnh, Tuyết Liên phát sáng lung linh quá~',
         'Nhớ ghé Hàn Tuyết Tiên Cô mua đan dược trước khi săn Băng Phượng nha!',
-        'Lên Linh Chu về Thanh Vân Trấn lúc nào cũng tiện!',
+        'Lên Linh Chu bay sang Xích Hỏa Hoang Mạc hay Vạn Độc Đầm Lầy đều được!',
+      ],
+      xich_hoa_hoang_mac: [
+        'Mấy bé Thằn Lằn Lửa chạy trên cát đỏ dễ thương quá đi~',
+        'Nhớ ghé Viêm Đan Trưởng Lão ở Hỏa Thần Điện mua thêm đan dược nha!',
+        'Sông dung nham sáng rực cả sa mạc luôn!',
+      ],
+      van_doc_dam_lay: [
+        'Mấy cây nấm tím xanh khổng lồ phát sáng giữa đầm lầy đẹp lạ luôn~',
+        'Nhớ đứng trên cầu gỗ khi băng qua hồ độc xanh nhé mọi người!',
+        'Bích Độc Dược Sư trước Vạn Độc Môn có bán đầy đủ Hồi Xuân Đan đó!',
       ],
     },
   },
@@ -200,6 +260,16 @@ const SIMULATED_BOTS: SimulatedBotConfig[] = [
         'Thanh Đại Đao rực lửa đốt tan băng tuyết ở Huyền Băng Cốc!',
         'Toàn Phong Hỏa Đao xoay giữa đàn Băng Lang bao phê!',
         'Đao Tu tank Băng Phượng phía trước, Lôi Tu với Kiếm Tu xả chiêu sau lưng nhé!',
+      ],
+      xich_hoa_hoang_mac: [
+        'Xích Hỏa Hoang Mạc đúng đất diễn của Huyết Sát Đao Môn!',
+        'Đập nát bầy Hỏa Sư quanh tàn tích cổ thành thôi!',
+        'Thấy Mỏ Viêm Tinh thì bấm Thu Thập ngay, 30 giây sau lại mọc!',
+      ],
+      van_doc_dam_lay: [
+        'Toàn Phong Hỏa Đao quét sạch Độc Nhện và Hoa Ăn Thịt!',
+        'Cắm Tru Tiên Trấn Yêu Trận giữa bãi quái farm siêu nhanh!',
+        'Đao Tu đứng tuyến đầu giữ Cửu U Độc Xà Vương, anh em xả chiêu đi!',
       ],
     },
   },

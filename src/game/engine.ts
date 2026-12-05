@@ -16,10 +16,13 @@ import {
   BASE_MOVE_SPEED,
   canAttackRemotePlayer,
   canBreakthrough,
+  canGatherResource,
   clampDt,
   clearSavedProgress,
+  computeRollingDps,
   createDefaultSave,
   createInitialQuests,
+  DPS_WINDOW_SECONDS,
   findAutoAimTarget,
   getDerivedPlayerStats,
   getEnemyStats,
@@ -30,6 +33,7 @@ import {
   getShopUpgrades,
   getUpgradeCost,
   HP_PILL_COST,
+  isInViewport,
   isPointInTelegraph,
   isSkillUnlocked,
   loadSavedProgress,
@@ -39,12 +43,17 @@ import {
   MP_PILL_COST,
   normalizeVector,
   resolveNameplateOffsets,
+  RESOURCE_GATHER_DURATION,
+  RESOURCE_GATHER_RANGE,
+  RESOURCE_RESPAWN_SECONDS,
   saveProgress,
   SKILL_COOLDOWNS,
   SKILL_MP_COSTS,
   TAIJI_DOMAIN_DURATION,
   vectorToDirection4,
+  VIEWPORT_CULL_MARGIN,
   WORLD_BOSS_RESPAWN_SECONDS,
+  type DpsHitRecord,
 } from './rules';
 import {
   applyGoldenBellMitigation,
@@ -60,7 +69,10 @@ import {
   drawFormationFlag,
   drawGoldenBellShield,
   drawGroundCracks,
+  drawGroundHazards,
   drawImmobilizeSealGlyph,
+  drawPlazaSpiritFormation,
+  drawResourceNode,
   drawTribulationBarrier,
   drawTribulationClouds,
   FLYING_SPEED_MULT,
@@ -84,10 +96,12 @@ import {
   type CompanionPetState,
   type FlightTrailNode,
   type GroundCrack,
+  type PersistentGroundHazard,
 } from './cultivationSystems';
 import type {
   AmbientParticleTheme,
   AnimState,
+  BossEnemyKind,
   BossSkillKind,
   BossTelegraph,
   CombatMode,
@@ -102,6 +116,7 @@ import type {
   PlayableZoneId,
   QuestProgress,
   RemotePlayerState,
+  ResourceNodeConfig,
   SectId,
   SkillId,
   SkillSlotSnapshot,
@@ -128,11 +143,13 @@ import {
   resolveFlyingPropCollisions,
   resolvePropCollisions,
   TILE_CLOUD_WATER,
+  TILE_LAVA,
+  TILE_POISON_WATER,
   TILE_SIZE,
   TILE_WATER,
   type WorldMapData,
 } from './worldMap';
-import { getZoneConfig, type PlayableZoneConfig } from './zoneConfig';
+import { getZoneConfig, isZonePlayable, type PlayableZoneConfig } from './zoneConfig';
 
 interface LocalPlayer {
   name: string;
@@ -247,6 +264,8 @@ interface HomingProjectile {
     | 'enemy_orb'
     | 'bamboo_orb'
     | 'ice_shard'
+    | 'fireball'
+    | 'poison_spit'
     | 'thunder_orb'
     | 'thunder_bolt'
     | 'blade_wave'
@@ -371,9 +390,25 @@ export class TopDownXianxiaEngine {
   private player: LocalPlayer;
   private enemies: WorldEnemy[] = [];
   private bossTelegraphs: BossTelegraph[] = [];
+  private groundHazards: PersistentGroundHazard[] = [];
+  private hazardDamageTick = 0;
   private projectiles: HomingProjectile[] = [];
   private drops: LootDrop[] = [];
   private nextId = 1;
+
+  // Gatherable Field Resources (Linh Thảo & Mỏ Linh Thạch across all zones)
+  private resourceRespawns = new Map<string, number>();
+  private gatheringNodeId: string | null = null;
+  private gatherTimer = 0;
+
+  // Thạch Bi Thí Luyện (DPS Test Stele in Thanh Vân Trấn)
+  private dpsSteleHits: DpsHitRecord[] = [];
+  private dpsPeak = 0;
+  private dpsLastHitTime = -999;
+  private dpsSteleFlash = 0;
+  private dpsSteleShake = 0;
+  private propParticleTick = 0;
+
   private ambientParticles: Array<{
     x: number;
     y: number;
@@ -426,6 +461,35 @@ export class TopDownXianxiaEngine {
     this.resizeObserver.observe(this.container);
 
     this.lastTimestamp = performance.now();
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__GAME_DEBUG__ = {
+        getState: () => ({
+          phase: this.phase,
+          zoneId: this.zoneId,
+          x: Math.round(this.player.x),
+          y: Math.round(this.player.y),
+          worldWidth: this.map.width,
+          worldHeight: this.map.height,
+          propsCount: this.map.props.length,
+          resourcesCount: this.map.resources.length,
+          enemiesCount: this.enemies.length,
+          spiritStones: Math.round(this.spiritStones),
+          tuVi: Math.round(this.tuVi),
+          dpsPeak: this.dpsPeak,
+          inPlazaFormation: this.isPlayerInPlazaFormation(),
+          firstResource: this.map.resources[0] ?? null,
+          bossPos: this.zoneConfig.bossAltarCenter,
+          dpsStelePos: this.zoneConfig.dpsStelePosition ?? null,
+        }),
+        teleportTo: (x: number, y: number) => {
+          this.player.x = Math.max(48, Math.min(this.map.width - 48, x));
+          this.player.y = Math.max(48, Math.min(this.map.height - 48, y));
+          this.snapCameraToPlayer();
+          this.emitHud(true);
+        },
+        travelToZone: (z: PlayableZoneId, atDock = false) => this.travelToZone(z, atDock),
+      };
+    }
     this.emitHud(true);
     this.rafId = requestAnimationFrame(this.loop);
   }
@@ -456,7 +520,7 @@ export class TopDownXianxiaEngine {
     this.upgrades = { ...data.upgrades };
     this.monstersSlain = data.monstersSlain;
     this.quests = createInitialQuests(data.claimedQuestIds);
-    this.zoneId = data.zoneId === 'huyen_bang_coc' ? 'huyen_bang_coc' : 'thanh_van_chau';
+    this.zoneId = data.zoneId && isZonePlayable(data.zoneId) ? data.zoneId : 'thanh_van_chau';
   }
 
   private persist(): void {
@@ -708,6 +772,8 @@ export class TopDownXianxiaEngine {
         this.triggerTalisman();
       } else if (key === 'f') {
         this.toggleFlight();
+      } else if (key === 'g') {
+        this.startGathering();
       } else if (key === 'm') {
         this.toggleMeditate();
       } else if (key === 'b') {
@@ -744,6 +810,9 @@ export class TopDownXianxiaEngine {
     window.removeEventListener('keyup', this.onKeyUp);
     this.resizeObserver?.disconnect();
     this.network.disconnect();
+    if (typeof window !== 'undefined') {
+      delete (window as unknown as Record<string, unknown>).__GAME_DEBUG__;
+    }
     if (this.canvas.parentElement === this.container) {
       this.container.removeChild(this.canvas);
     }
@@ -780,6 +849,14 @@ export class TopDownXianxiaEngine {
     this.projectiles = [];
     this.drops = [];
     this.bossTelegraphs = [];
+    this.groundHazards = [];
+    this.resourceRespawns.clear();
+    this.gatheringNodeId = null;
+    this.gatherTimer = 0;
+    this.dpsSteleHits = [];
+    this.dpsPeak = 0;
+    this.dpsSteleFlash = 0;
+    this.dpsSteleShake = 0;
     this.activeFormation = null;
     this.flightTrail = [];
     this.groundCracks = [];
@@ -875,6 +952,12 @@ export class TopDownXianxiaEngine {
     this.projectiles = [];
     this.drops = [];
     this.bossTelegraphs = [];
+    this.groundHazards = [];
+    this.resourceRespawns.clear();
+    this.gatheringNodeId = null;
+    this.gatherTimer = 0;
+    this.dpsSteleHits = [];
+    this.dpsPeak = 0;
     this.activeFormation = null;
     this.flightTrail = [];
     this.groundCracks = [];
@@ -891,12 +974,18 @@ export class TopDownXianxiaEngine {
     this.showBanner(
       this.zoneConfig.name.toUpperCase(),
       this.zoneConfig.subtitle,
-      this.zoneId === 'huyen_bang_coc' ? 'violet' : 'jade',
+      this.getZoneBannerTone(this.zoneId),
       3.0
     );
     this.persist();
     this.audio.playBreakthrough();
     this.emitHud(true);
+  }
+
+  private getZoneBannerTone(z: PlayableZoneId): 'jade' | 'gold' | 'crimson' | 'violet' {
+    if (z === 'huyen_bang_coc') return 'violet';
+    if (z === 'xich_hoa_hoang_mac') return 'crimson';
+    return 'jade';
   }
 
   public openWorldMap(): void {
@@ -927,6 +1016,12 @@ export class TopDownXianxiaEngine {
     this.projectiles = [];
     this.drops = [];
     this.bossTelegraphs = [];
+    this.groundHazards = [];
+    this.resourceRespawns.clear();
+    this.gatheringNodeId = null;
+    this.gatherTimer = 0;
+    this.dpsSteleHits = [];
+    this.dpsPeak = 0;
     this.activeFormation = null;
     this.flightTrail = [];
     this.groundCracks = [];
@@ -960,7 +1055,7 @@ export class TopDownXianxiaEngine {
     this.showBanner(
       this.zoneConfig.name.toUpperCase(),
       `Linh Chu đã cập bến · ${this.zoneConfig.subtitle}`,
-      targetZone === 'huyen_bang_coc' ? 'violet' : 'jade',
+      this.getZoneBannerTone(targetZone),
       3.2
     );
     this.persist();
@@ -1038,9 +1133,12 @@ export class TopDownXianxiaEngine {
   public setJoystick(dx: number, dy: number): void {
     this.joyX = Math.max(-1, Math.min(1, dx));
     this.joyY = Math.max(-1, Math.min(1, dy));
-    if (Math.hypot(this.joyX, this.joyY) > 0.15 && this.player.animState === 'meditate') {
-      this.player.animState = 'idle';
-      this.emitHud(true);
+    if (Math.hypot(this.joyX, this.joyY) > 0.15) {
+      if (this.gatheringNodeId) this.cancelGathering();
+      if (this.player.animState === 'meditate') {
+        this.player.animState = 'idle';
+        this.emitHud(true);
+      }
     }
   }
 
@@ -1049,6 +1147,7 @@ export class TopDownXianxiaEngine {
     const p = this.player;
     if (p.animState === 'tribulation' || p.animState === 'dead' || p.cdDash > 0) return;
 
+    this.cancelGathering();
     if (p.animState === 'meditate') p.animState = 'idle';
     const norm =
       Math.hypot(this.joyX, this.joyY) > 0.15
@@ -1094,6 +1193,7 @@ export class TopDownXianxiaEngine {
       return;
     }
     if (p.animState === 'meditate') p.animState = 'idle';
+    this.cancelGathering();
     p.isFlying = true;
     p.dashTimer = 0;
     p.animTimer = 0;
@@ -1145,6 +1245,7 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    this.cancelGathering();
     this.landFromFlight(true);
     if (p.animState === 'meditate') p.animState = 'idle';
     p.cdFormation = FORMATION_COOLDOWN;
@@ -1186,6 +1287,7 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    this.cancelGathering();
     this.landFromFlight(true);
     if (p.animState === 'meditate') p.animState = 'idle';
     p.cdTalisman = TALISMAN_COOLDOWN;
@@ -1236,6 +1338,7 @@ export class TopDownXianxiaEngine {
     const p = this.player;
     if (p.animState === 'tribulation' || p.animState === 'dead' || p.attackCooldown > 0) return;
 
+    this.cancelGathering();
     const wasFlying = p.isFlying;
     if (wasFlying) this.landFromFlight(true);
     const cancelledMeditate = p.animState === 'meditate';
@@ -1354,11 +1457,21 @@ export class TopDownXianxiaEngine {
           p.daoIntent = Math.min(100, p.daoIntent + 10);
           p.mp = Math.min(p.maxMp, p.mp + 5);
         } else {
-          // Whiff lightning arc forward so player feels immediate punch
-          const tx = p.x + Math.cos(aimAngle) * 155;
-          const ty = p.y + Math.sin(aimAngle) * 155;
-          this.vfx.addLightning(p.x, p.y - 12, tx, ty - 12, '#c084fc', false, 0.28);
-          this.vfx.addRing(tx, ty, 42, '#c084fc', 0.25);
+          // Check Thạch Bi Thí Luyện (DPS Test Stele) in Town!
+          const stele = this.zoneConfig.dpsStelePosition;
+          if (stele && Math.hypot(stele.x - p.x, stele.y - p.y) <= 300) {
+            const crit = Math.random() < derived.critChance;
+            const dmg = Math.round(chainDmg * (crit ? 1.4 : 1));
+            this.vfx.addLightning(p.x, p.y - 12, stele.x, stele.y - 26, '#c084fc', false, 0.3);
+            this.vfx.addLightning(p.x, p.y - 12, stele.x, stele.y - 26, '#fde047', false, 0.22);
+            this.hitDpsStele(dmg, crit);
+          } else {
+            // Whiff lightning arc forward so player feels immediate punch
+            const tx = p.x + Math.cos(aimAngle) * 155;
+            const ty = p.y + Math.sin(aimAngle) * 155;
+            this.vfx.addLightning(p.x, p.y - 12, tx, ty - 12, '#c084fc', false, 0.28);
+            this.vfx.addRing(tx, ty, 42, '#c084fc', 0.25);
+          }
         }
       }
       if (cancelledMeditate) this.emitHud(true);
@@ -1430,6 +1543,16 @@ export class TopDownXianxiaEngine {
 
       this.tryPvpMelee(aimAngle, reach, Math.round(baseDmg * derived.attackMult));
 
+      // Check Thạch Bi Thí Luyện (DPS Test Stele)
+      const bladeSteleCrit = Math.random() < derived.critChance || isThirdHit;
+      const bladeSteleDmg = Math.round(
+        baseDmg * derived.attackMult * (bladeSteleCrit ? 1.5 : 1) * (domainExplosion ? 1.2 : 1)
+      );
+      if (this.tryHitDpsSteleInRadius(slamX, slamY, reach, bladeSteleDmg, bladeSteleCrit)) {
+        landed = true;
+        if (bladeSteleCrit) landedCrit = true;
+      }
+
       if (landed) {
         if (isThirdHit) {
           // Hit 3 Huyết Hấp lifesteal!
@@ -1494,6 +1617,22 @@ export class TopDownXianxiaEngine {
 
     this.tryPvpMelee(aimAngle, reach, Math.round(baseDmg * derived.attackMult));
 
+    // Check Thạch Bi Thí Luyện (DPS Test Stele)
+    const swordSteleCrit = Math.random() < derived.critChance || isThirdHit;
+    const swordSteleDmg = Math.round(baseDmg * derived.attackMult * (swordSteleCrit ? 1.48 : 1));
+    if (
+      this.tryHitDpsSteleInRadius(
+        p.x + Math.cos(aimAngle) * 18,
+        p.y + Math.sin(aimAngle) * 18,
+        reach,
+        swordSteleDmg,
+        swordSteleCrit
+      )
+    ) {
+      landed = true;
+      if (swordSteleCrit) landedCrit = true;
+    }
+
     if (landed) {
       if (isThirdHit || landedCrit) {
         this.hitstopTimer = Math.max(this.hitstopTimer, isThirdHit ? 0.038 : 0.032);
@@ -1538,8 +1677,10 @@ export class TopDownXianxiaEngine {
       this.vfx.addRing(p.x + Math.cos(aimAngle) * 22, p.y + Math.sin(aimAngle) * 22, 62, '#facc15', 0.25);
     } else if (this.sectId === 'thunder') {
       const target = this.findNearestHostileEnemy(340);
-      const tx = target ? target.x : p.x + Math.cos(aimAngle) * 150;
-      const ty = target ? target.y : p.y + Math.sin(aimAngle) * 150;
+      const stele = this.zoneConfig.dpsStelePosition;
+      const aimStele = !target && stele && Math.hypot(stele.x - p.x, stele.y - p.y) <= 340 ? stele : null;
+      const tx = target ? target.x : aimStele ? aimStele.x : p.x + Math.cos(aimAngle) * 150;
+      const ty = target ? target.y : aimStele ? aimStele.y : p.y + Math.sin(aimAngle) * 150;
       this.vfx.addLightning(tx, ty - 280, tx, ty, '#a855f7', true, 0.36);
       this.vfx.addLightning(tx + 5, ty - 280, tx, ty, '#fde047', false, 0.28);
       this.vfx.addRing(tx, ty, 84, '#c084fc', 0.34, 0.16);
@@ -1553,6 +1694,7 @@ export class TopDownXianxiaEngine {
           this.damageEnemy(e, dmg, Math.random() < 0.3, true);
         }
       }
+      this.tryHitDpsSteleInRadius(tx, ty, 86, dmg, Math.random() < 0.3);
     } else {
       const fx = p.x + Math.cos(aimAngle) * 46;
       const fy = p.y + Math.sin(aimAngle) * 46;
@@ -1570,6 +1712,7 @@ export class TopDownXianxiaEngine {
           this.damageEnemy(e, dmg, Math.random() < 0.3, true, kb, 240);
         }
       }
+      this.tryHitDpsSteleInRadius(fx, fy, 148, dmg, Math.random() < 0.3);
     }
   }
 
@@ -1584,6 +1727,7 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    this.cancelGathering();
     if (p.isFlying) this.landFromFlight(true);
     if (p.animState === 'meditate') p.animState = 'idle';
     const derived = getDerivedPlayerStats(this.realmLevel, this.upgrades, this.sectId);
@@ -1710,8 +1854,10 @@ export class TopDownXianxiaEngine {
 
       if (this.sectId === 'thunder') {
         // Cửu Thiên Thần Lôi — Colossal purple sky lightning pillar + stun!
-        const tx = target ? target.x : p.x + Math.cos(aim) * 145;
-        const ty = target ? target.y : p.y + Math.sin(aim) * 145;
+        const stele = this.zoneConfig.dpsStelePosition;
+        const aimStele = !target && stele && Math.hypot(stele.x - p.x, stele.y - p.y) <= 360 ? stele : null;
+        const tx = target ? target.x : aimStele ? aimStele.x : p.x + Math.cos(aim) * 145;
+        const ty = target ? target.y : aimStele ? aimStele.y : p.y + Math.sin(aim) * 145;
         this.vfx.addLightning(tx, ty - 290, tx, ty, '#a855f7', true, 0.55);
         this.vfx.addLightning(tx - 8, ty - 290, tx + 4, ty, '#fde047', true, 0.46);
         this.vfx.addLightning(tx + 8, ty - 290, tx - 4, ty, '#ffffff', false, 0.38);
@@ -1733,6 +1879,7 @@ export class TopDownXianxiaEngine {
             this.damageEnemy(e, Math.round(78 * derived.attackMult), true, true, dir, 260);
           }
         }
+        this.tryHitDpsSteleInRadius(tx, ty, 114, Math.round(78 * derived.attackMult), true);
         this.vfx.addText(tx, ty - 48, 'CỬU THIÊN THẦN LÔI!', '#e9d5ff', 13);
         this.emitHud(true);
         return;
@@ -1750,8 +1897,10 @@ export class TopDownXianxiaEngine {
       }
 
       // Kiếm Tu: Vạn Kiếm Quy Tông
-      const tx = target ? target.x : p.x + Math.cos(aim) * 130;
-      const ty = target ? target.y : p.y + Math.sin(aim) * 130;
+      const stele = this.zoneConfig.dpsStelePosition;
+      const aimStele = !target && stele && Math.hypot(stele.x - p.x, stele.y - p.y) <= 360 ? stele : null;
+      const tx = target ? target.x : aimStele ? aimStele.x : p.x + Math.cos(aim) * 130;
+      const ty = target ? target.y : aimStele ? aimStele.y : p.y + Math.sin(aim) * 130;
       this.vfx.addSwordRainZone(tx, ty, 96, Math.round(34 * derived.attackMult), true, '#38bdf8');
       this.vfx.addText(tx, ty - 42, 'VẠN KIẾM QUY TÔNG!', '#7dd3fc', 12);
       this.audio.playDomainExpansion();
@@ -1813,6 +1962,7 @@ export class TopDownXianxiaEngine {
             this.damageEnemy(e, Math.round(48 * derived.attackMult), true, true, { x: Math.cos(aim), y: Math.sin(aim) }, 220);
           }
         }
+        this.tryHitDpsSteleInRadius((oldX + p.x) * 0.5, (oldY + p.y) * 0.5, 115, Math.round(48 * derived.attackMult), true);
         this.vfx.addText(p.x, p.y - 38, 'LÔI QUANG ĐỘN!', '#e9d5ff', 12);
         this.emitHud(true);
         return;
@@ -1862,6 +2012,7 @@ export class TopDownXianxiaEngine {
           this.hitstopTimer = Math.max(this.hitstopTimer, 0.036);
           this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.32);
         }
+        this.tryHitDpsSteleInRadius((oldX + p.x) * 0.5, (oldY + p.y) * 0.5, 120, Math.round(45 * derived.attackMult), true);
         this.vfx.addText(p.x, p.y - 40, `BÁ THỂ XUNG PHONG · +${shieldAmt} GIÁP!`, '#fed7aa', 12);
         this.emitHud(true);
         return;
@@ -1894,6 +2045,9 @@ export class TopDownXianxiaEngine {
           this.damageEnemy(e, Math.round(42 * derived.attackMult), true, true, dir, 290);
           hitAny = true;
         }
+      }
+      if (this.tryHitDpsSteleInRadius(p.x, p.y, 125, Math.round(42 * derived.attackMult), true)) {
+        hitAny = true;
       }
       if (hitAny) {
         this.hitstopTimer = Math.max(this.hitstopTimer, 0.036);
@@ -1939,6 +2093,8 @@ export class TopDownXianxiaEngine {
         }
       }
 
+      this.tryHitDpsSteleInRadius(p.x, p.y, 190, Math.round(35 * derived.attackMult), true);
+
       const dharma = getDharmaConfig(this.sectId);
       if (this.sectId === 'thunder') {
         this.showBanner(
@@ -1975,6 +2131,7 @@ export class TopDownXianxiaEngine {
       this.emitHud(true);
       return;
     }
+    this.cancelGathering();
     this.landFromFlight(true);
     this.joyX = 0;
     this.joyY = 0;
@@ -1985,9 +2142,134 @@ export class TopDownXianxiaEngine {
     p.facing = 'down';
     p.animState = 'meditate';
     this.vfx.addRing(p.x, p.y, 52, getRealmConfig(this.realmLevel).auraPrimary, 0.45);
-    this.vfx.addText(p.x, p.y - 42, 'TỌA THIỀN · HẤP THỤ LINH KHÍ', '#5eead4', 12);
+    this.vfx.addText(
+      p.x,
+      p.y - 42,
+      this.isPlayerInPlazaFormation() ? 'TỌA THIỀN · TỤ LINH QUẢNG TRƯỜNG x1.6!' : 'TỌA THIỀN · HẤP THỤ LINH KHÍ',
+      '#5eead4',
+      12
+    );
     this.audio.playHeal();
     this.emitHud(true);
+  }
+
+  public startGathering(): void {
+    if (this.phase !== 'playing') return;
+    const p = this.player;
+    if (p.animState === 'tribulation' || p.animState === 'dead') return;
+    if (this.gatheringNodeId) return;
+    const node = this.findNearbyReadyResource();
+    if (!node) return;
+
+    this.landFromFlight(true);
+    if (p.animState === 'meditate') p.animState = 'idle';
+    this.joyX = 0;
+    this.joyY = 0;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = vectorToDirection4(node.x - p.x, node.y - p.y, p.facing);
+    p.animState = 'skill';
+    p.animDuration = 0.28;
+    p.animTimer = 0.28;
+    this.gatheringNodeId = node.id;
+    this.gatherTimer = 0.02;
+    this.vfx.burst(
+      node.x,
+      node.y - 10,
+      8,
+      node.kind === 'spirit_herb_node' ? ['#34d399', '#a7f3d0', '#fef08a'] : ['#38bdf8', '#facc15', '#ffffff'],
+      24,
+      85,
+      2.5,
+      true
+    );
+    this.audio.playPickup(false);
+    this.emitHud(true);
+  }
+
+  private cancelGathering(): void {
+    if (!this.gatheringNodeId) return;
+    this.gatheringNodeId = null;
+    this.gatherTimer = 0;
+    this.emitHud(true);
+  }
+
+  private findNearbyReadyResource() {
+    const p = this.player;
+    let best = null;
+    let bestDist = RESOURCE_GATHER_RANGE;
+    for (const node of this.map.resources) {
+      const respawn = this.resourceRespawns.get(node.id) ?? 0;
+      if (!canGatherResource(p.x, p.y, node.x, node.y, respawn, RESOURCE_GATHER_RANGE)) continue;
+      const d = Math.hypot(node.x - p.x, node.y - p.y);
+      if (d <= bestDist) {
+        bestDist = d;
+        best = node;
+      }
+    }
+    return best;
+  }
+
+  private isPlayerInPlazaFormation(): boolean {
+    const c = this.zoneConfig.plazaFormationCenter;
+    const r = this.zoneConfig.plazaFormationRadius;
+    if (!c || !r) return false;
+    return Math.hypot(this.player.x - c.x, this.player.y - c.y) <= r;
+  }
+
+  private hitDpsStele(amount: number, crit: boolean): void {
+    const pos = this.zoneConfig.dpsStelePosition;
+    if (!pos) return;
+    if (this.dpsSteleHits.length > 0 && this.worldTime - this.dpsLastHitTime > 8.0) {
+      this.dpsSteleHits = [];
+      this.dpsPeak = 0;
+    }
+    this.dpsSteleHits.push({ time: this.worldTime, damage: amount });
+    this.dpsLastHitTime = this.worldTime;
+    this.dpsSteleFlash = 0.095;
+    this.dpsSteleShake = 0.16;
+
+    const cutoff = this.worldTime - 60;
+    while (this.dpsSteleHits.length > 0 && this.dpsSteleHits[0].time < cutoff) {
+      this.dpsSteleHits.shift();
+    }
+    const stats = computeRollingDps(this.dpsSteleHits, this.worldTime, DPS_WINDOW_SECONDS);
+    if (stats.currentDps > this.dpsPeak) this.dpsPeak = stats.currentDps;
+
+    this.audio.playHit(crit);
+    this.vfx.addDamageNumber(pos.x, pos.y - 54, amount, crit);
+    this.vfx.burst(
+      pos.x,
+      pos.y - 24,
+      crit ? 12 : 7,
+      [crit ? '#fbbf24' : '#38bdf8', '#ffffff'],
+      45,
+      145,
+      crit ? 3.5 : 2.8,
+      true
+    );
+    this.player.daoIntent = Math.min(100, this.player.daoIntent + (crit ? 7 : 4));
+    this.player.mp = Math.min(this.player.maxMp, this.player.mp + 4);
+    if (crit) {
+      this.hitstopTimer = Math.max(this.hitstopTimer, 0.024);
+      this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.12);
+    }
+  }
+
+  private tryHitDpsSteleInRadius(
+    cx: number,
+    cy: number,
+    radius: number,
+    damage: number,
+    crit: boolean
+  ): boolean {
+    const pos = this.zoneConfig.dpsStelePosition;
+    if (!pos) return false;
+    if (Math.hypot(pos.x - cx, pos.y - cy) <= radius + 28) {
+      this.hitDpsStele(damage, crit);
+      return true;
+    }
+    return false;
   }
 
   public triggerBreakthrough(): void {
@@ -1996,6 +2278,7 @@ export class TopDownXianxiaEngine {
     const p = this.player;
     if (p.animState === 'tribulation' || p.animState === 'dead') return;
 
+    this.cancelGathering();
     this.landFromFlight(true);
     this.joyX = 0;
     this.joyY = 0;
@@ -2147,7 +2430,8 @@ export class TopDownXianxiaEngine {
 
     if (this.phase === 'playing') {
       this.hudEmitAccum += dt;
-      if (this.hudEmitAccum >= 0.24) {
+      const emitInterval = this.gatheringNodeId ? 0.06 : 0.24;
+      if (this.hudEmitAccum >= emitInterval) {
         this.hudEmitAccum = 0;
         this.emitHud(false);
       }
@@ -2264,6 +2548,13 @@ export class TopDownXianxiaEngine {
       } else if (theme === 'embers') {
         pt.x += Math.sin(pt.phase * 1.4) * 14 * dt;
         pt.y -= (22 + (i % 5) * 4) * dt;
+      } else if (theme === 'sandstorm') {
+        const isSpark = i % 4 === 0;
+        pt.x -= (isSpark ? 38 : 92 + (i % 4) * 16) * dt;
+        pt.y += (isSpark ? -24 : 18 + Math.sin(pt.phase) * 9) * dt;
+      } else if (theme === 'poison_mist') {
+        pt.x += (14 + Math.sin(pt.phase * 0.9) * 16) * dt;
+        pt.y -= (10 + Math.cos(pt.phase * 0.8) * 10) * dt;
       } else {
         // snow
         pt.x += (-14 + Math.sin(pt.phase) * 12) * dt;
@@ -2305,12 +2596,18 @@ export class TopDownXianxiaEngine {
       return;
     }
 
+    this.dpsSteleFlash = Math.max(0, this.dpsSteleFlash - dt);
+    this.dpsSteleShake = Math.max(0, this.dpsSteleShake - dt);
+
     this.updateLocalPlayer(dt);
+    this.updateResources(dt);
     this.updateActiveFormation(dt);
     this.updateCompanionPet(dt);
     this.updateCamera(dt);
     this.updateEnemies(dt);
     this.updateBossTelegraphs(dt);
+    this.updateGroundHazards(dt);
+    this.updatePropAmbientParticles(dt);
     this.updateNetworkAndBotCombat(dt);
     this.updateSwordRainZones(dt);
     this.updateFallingSwords(dt);
@@ -2387,11 +2684,12 @@ export class TopDownXianxiaEngine {
       if (p.chatBubbleTimer <= 0) p.chatBubble = null;
     }
 
-    // Passive MP regen + Safe-zone Qi Fountain / Ice Spire bonus regen!
+    // Passive MP regen + Safe-zone Qi Fountain & Plaza Spirit Formation bonus regen!
     const nearFountain = Math.hypot(p.x - this.zoneConfig.safeCenter.x, p.y - this.zoneConfig.safeCenter.y) < 160;
-    p.mp = Math.min(p.maxMp, p.mp + (derived.mpRegenPerSec + (nearFountain ? 10 : 0)) * dt);
-    if (nearFountain) {
-      p.hp = Math.min(p.maxHp, p.hp + 12 * dt);
+    const inPlazaForm = this.isPlayerInPlazaFormation();
+    p.mp = Math.min(p.maxMp, p.mp + (derived.mpRegenPerSec + (nearFountain ? 10 : 0) + (inPlazaForm ? 8 : 0)) * dt);
+    if (nearFountain || inPlazaForm) {
+      p.hp = Math.min(p.maxHp, p.hp + (nearFountain ? 12 : 8) * dt);
     }
 
     // Active Đao Tu Whirlwind (Toàn Phong Hỏa Đao) — spins 1.5s, gently pulls mobs inward & slashes!
@@ -2420,6 +2718,8 @@ export class TopDownXianxiaEngine {
             }
           }
         }
+        const wwCrit = Math.random() < derived.critChance;
+        this.tryHitDpsSteleInRadius(p.x, p.y, 120, Math.round(24 * derived.attackMult * (wwCrit ? 1.4 : 1)), wwCrit);
       }
     }
 
@@ -2429,7 +2729,7 @@ export class TopDownXianxiaEngine {
       p.domainAttackTick -= dt;
       if (p.domainAttackTick <= 0) {
         if (this.sectId === 'thunder') {
-          // Lôi Trì Lãnh Địa: sky lightning strikes random enemy inside domain every 0.45s!
+          // Lôi Trì Lãnh Địa: sky lightning strikes random enemy (or DPS stele) inside domain every 0.45s!
           p.domainAttackTick = 0.45;
           const inside = this.enemies.filter(
             (e) => e.alive && Math.hypot(e.x - p.x, e.y - p.y) <= 215
@@ -2441,6 +2741,14 @@ export class TopDownXianxiaEngine {
             this.vfx.addRing(target.x, target.y, 52, '#c084fc', 0.28, 0.14);
             this.audio.playThunder();
             this.damageEnemy(target, Math.round(34 * derived.attackMult), Math.random() < 0.35, true);
+          } else if (this.zoneConfig.dpsStelePosition) {
+            const st = this.zoneConfig.dpsStelePosition;
+            if (Math.hypot(st.x - p.x, st.y - p.y) <= 215) {
+              this.vfx.addLightning(st.x, st.y - 230, st.x, st.y - 20, '#c084fc', false, 0.34);
+              this.vfx.addRing(st.x, st.y, 52, '#c084fc', 0.28, 0.14);
+              this.audio.playThunder();
+              this.hitDpsStele(Math.round(34 * derived.attackMult), Math.random() < 0.35);
+            }
           }
         } else if (this.sectId === 'blade') {
           // Huyết Ma Lãnh Địa: rising hellfire embers + passive burn pulse around caster
@@ -2463,12 +2771,16 @@ export class TopDownXianxiaEngine {
               this.damageEnemy(e, Math.round(14 * derived.attackMult), false, true);
             }
           }
+          this.tryHitDpsSteleInRadius(p.x, p.y, 180, Math.round(14 * derived.attackMult), false);
         } else {
-          // Thái Cực Kiếm Vực: auto-fires golden flying sword at enemies inside!
+          // Thái Cực Kiếm Vực: auto-fires golden flying sword at enemies (or DPS stele) inside!
           p.domainAttackTick = 0.42;
           const target = this.findNearestHostileEnemy(210);
-          if (target) {
-            const ang = Math.atan2(target.y - p.y, target.x - p.x);
+          const stele = this.zoneConfig.dpsStelePosition;
+          const tx = target ? target.x : stele && Math.hypot(stele.x - p.x, stele.y - p.y) <= 210 ? stele.x : null;
+          const ty = target ? target.y : stele && Math.hypot(stele.x - p.x, stele.y - p.y) <= 210 ? stele.y : null;
+          if (tx !== null && ty !== null) {
+            const ang = Math.atan2(ty - p.y, tx - p.x);
             this.projectiles.push({
               id: this.nextId++,
               fromPlayer: true,
@@ -2483,10 +2795,10 @@ export class TopDownXianxiaEngine {
               radius: 14,
               color: '#facc15',
               life: 0.9,
-              targetEnemyId: target.id,
-              homing: true,
+              targetEnemyId: target?.id ?? null,
+              homing: Boolean(target),
             });
-            this.vfx.addSlash(target.x, target.y, ang, 38, '#facc15', '#5eead4');
+            this.vfx.addSlash(tx, ty, ang, 38, '#facc15', '#5eead4');
           }
         }
       }
@@ -2557,12 +2869,13 @@ export class TopDownXianxiaEngine {
         p.vx = 0;
         p.vy = 0;
         const fountainBonus = nearFountain ? 1.5 : 1;
+        const plazaBonus = inPlazaForm ? 1.6 : 1;
         const inGatherFormation =
           this.activeFormation !== null &&
           this.activeFormation.mode === 'tu_linh' &&
           Math.hypot(p.x - this.activeFormation.x, p.y - this.activeFormation.y) <=
             this.activeFormation.radius;
-        const totalBonus = fountainBonus * (inGatherFormation ? 2.0 : 1.0);
+        const totalBonus = fountainBonus * plazaBonus * (inGatherFormation ? 2.0 : 1.0);
         p.hp = Math.min(p.maxHp, p.hp + MEDITATE_HP_PER_SEC * totalBonus * dt);
         p.mp = Math.min(p.maxMp, p.mp + MEDITATE_MP_PER_SEC * totalBonus * dt);
         const curRealm = getRealmConfig(this.realmLevel);
@@ -2642,6 +2955,7 @@ export class TopDownXianxiaEngine {
     const baseSpeed = BASE_MOVE_SPEED * (p.domainTimer > 0 ? 1.18 : 1);
     const speed = p.isFlying ? baseSpeed * FLYING_SPEED_MULT : baseSpeed;
     if (moveMag > 0.12) {
+      if (this.gatheringNodeId) this.cancelGathering();
       const n = normalizeVector(moveInput.x, moveInput.y);
       const scale = Math.min(1, moveMag);
       p.vx = n.x * speed * scale;
@@ -2809,6 +3123,184 @@ export class TopDownXianxiaEngine {
     if (!isPointBlockedByFlightTerrain(resolved.x, resolved.y, this.map)) {
       entity.x = resolved.x;
       entity.y = resolved.y;
+    }
+  }
+
+  private updateResources(dt: number): void {
+    for (const [id, rem] of this.resourceRespawns.entries()) {
+      const next = rem - dt;
+      if (next <= 0) this.resourceRespawns.delete(id);
+      else this.resourceRespawns.set(id, next);
+    }
+
+    if (!this.gatheringNodeId) return;
+    const node = this.map.resources.find((r) => r.id === this.gatheringNodeId);
+    const p = this.player;
+    if (
+      !node ||
+      (this.resourceRespawns.get(node.id) ?? 0) > 0 ||
+      p.animState === 'dead' ||
+      Math.hypot(node.x - p.x, node.y - p.y) > RESOURCE_GATHER_RANGE + 20
+    ) {
+      this.cancelGathering();
+      return;
+    }
+
+    this.gatherTimer += dt;
+    if (Math.random() < 0.35) {
+      const col = node.kind === 'spirit_herb_node' ? '#34d399' : '#38bdf8';
+      this.vfx.spawnParticle(
+        node.x + (Math.random() - 0.5) * 14,
+        node.y - 10,
+        (p.x - node.x) * 2.2,
+        (p.y - node.y) * 2.2 - 14,
+        2.4,
+        col,
+        0.38,
+        true,
+        6,
+        0
+      );
+    }
+
+    if (this.gatherTimer >= RESOURCE_GATHER_DURATION) {
+      this.spiritStones += node.rewardStones;
+      this.tuVi += node.rewardTuVi;
+      this.resourceRespawns.set(node.id, RESOURCE_RESPAWN_SECONDS);
+      this.gatheringNodeId = null;
+      this.gatherTimer = 0;
+      const cols =
+        node.kind === 'spirit_herb_node'
+          ? ['#34d399', '#a7f3d0', '#fde047']
+          : ['#38bdf8', '#fde047', '#ffffff'];
+      this.vfx.addRing(node.x, node.y, 44, cols[0], 0.36, 0.14);
+      this.vfx.burst(node.x, node.y - 10, 14, cols, 35, 125, 3, true);
+      this.vfx.addText(
+        p.x,
+        p.y - 42,
+        `+${node.rewardStones} Linh Thạch · +${node.rewardTuVi} Tu Vi`,
+        '#fde047',
+        12
+      );
+      this.audio.playPickup(true);
+      this.persist();
+      this.emitHud(true);
+    }
+  }
+
+  private updateGroundHazards(dt: number): void {
+    const p = this.player;
+    const pSafe = getRegionAt(p.x, p.y, this.zoneId).isSafeZone;
+
+    for (let i = this.groundHazards.length - 1; i >= 0; i--) {
+      const h = this.groundHazards[i];
+      h.life -= dt;
+      if (h.life <= 0) {
+        this.groundHazards.splice(i, 1);
+        continue;
+      }
+      if (
+        Math.random() < 0.16 &&
+        isInViewport(h.x, h.y, this.cameraX, this.cameraY, this.viewW, this.viewH, VIEWPORT_CULL_MARGIN)
+      ) {
+        const ang = Math.random() * Math.PI * 2;
+        const r = Math.random() * h.radius * 0.78;
+        this.vfx.spawnParticle(
+          h.x + Math.cos(ang) * r,
+          h.y + Math.sin(ang) * r * 0.65,
+          (Math.random() - 0.5) * 14,
+          h.kind === 'fire_trail' ? -42 - Math.random() * 20 : -18 - Math.random() * 14,
+          h.kind === 'fire_trail' ? 2.6 : 2.3,
+          h.kind === 'fire_trail' ? '#fb923c' : '#4ade80',
+          0.42,
+          true,
+          6,
+          0
+        );
+      }
+    }
+
+    if (this.groundHazards.length === 0) return;
+    this.hazardDamageTick -= dt;
+    if (this.hazardDamageTick <= 0) {
+      this.hazardDamageTick = 0.5;
+      if (!pSafe && !p.isFlying && p.animState !== 'dead') {
+        for (const h of this.groundHazards) {
+          if (Math.hypot(p.x - h.x, p.y - h.y) <= h.radius + 8) {
+            this.damageLocalPlayer(h.damagePerTick);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  private updatePropAmbientParticles(dt: number): void {
+    this.propParticleTick -= dt;
+    if (this.propParticleTick > 0) return;
+    this.propParticleTick = 0.19;
+
+    const camX = this.cameraX;
+    const camY = this.cameraY;
+    for (let i = 0; i < this.map.props.length; i++) {
+      const prop = this.map.props[i];
+      if (!isInViewport(prop.x, prop.y, camX, camY, this.viewW, this.viewH, VIEWPORT_CULL_MARGIN)) {
+        continue;
+      }
+      if (prop.kind === 'alchemy_cauldron') {
+        this.vfx.spawnParticle(
+          prop.x + (Math.random() - 0.5) * 16,
+          prop.y - 30,
+          (Math.random() - 0.5) * 10,
+          -26 - Math.random() * 18,
+          3.2,
+          Math.random() > 0.35 ? '#2dd4bf' : '#fde047',
+          0.72,
+          true,
+          5,
+          0
+        );
+      } else if (prop.kind === 'forge_furnace' || prop.kind === 'fire_pillar') {
+        const yOff = prop.kind === 'forge_furnace' ? 30 : 38;
+        this.vfx.spawnParticle(
+          prop.x + (Math.random() - 0.5) * 14,
+          prop.y - yOff,
+          (Math.random() - 0.5) * 18,
+          -36 - Math.random() * 24,
+          2.6,
+          Math.random() > 0.4 ? '#fb923c' : '#fde047',
+          0.56,
+          true,
+          5,
+          0
+        );
+      } else if (prop.kind === 'sword_tomb_cluster' && Math.random() < 0.25) {
+        this.vfx.spawnParticle(
+          prop.x + (Math.random() - 0.5) * 26,
+          prop.y - 16,
+          0,
+          -20 - Math.random() * 14,
+          2.1,
+          '#67e8f9',
+          0.6,
+          true,
+          4,
+          0
+        );
+      } else if (prop.kind === 'cave_abode' && Math.random() < 0.32) {
+        this.vfx.spawnParticle(
+          prop.x + (Math.random() - 0.5) * 22,
+          prop.y - 22,
+          (Math.random() - 0.5) * 12,
+          -16 - Math.random() * 12,
+          2.3,
+          '#5eead4',
+          0.65,
+          true,
+          4,
+          0
+        );
+      }
     }
   }
 
@@ -3145,7 +3637,10 @@ export class TopDownXianxiaEngine {
       // Active melee pounce/lunge phase
       if (e.combatPhase === 'lunge' && e.lungeTimer > 0) {
         e.lungeTimer -= dt;
-        const lungeSpeed = e.kind === 'wolf_fiend' || e.kind === 'ice_wolf' ? 310 : 255;
+        const lungeSpeed =
+          e.kind === 'wolf_fiend' || e.kind === 'ice_wolf' || e.kind === 'fire_lion' || e.kind === 'venom_spider'
+            ? 305
+            : 255;
         this.moveWithWorldCollision(
           e,
           Math.cos(e.attackAngle) * lungeSpeed * dt,
@@ -3321,13 +3816,20 @@ export class TopDownXianxiaEngine {
       e.combatPhase = 'lunge';
       e.lungeTimer = 0.22;
       e.lungeHitApplied = false;
-      const isIce = e.kind === 'ice_wolf' || e.kind === 'ice_golem';
+      const slashColor =
+        e.kind === 'ice_wolf' || e.kind === 'ice_golem'
+          ? '#7dd3fc'
+          : e.kind === 'fire_lion'
+            ? '#f97316'
+            : e.kind === 'venom_spider'
+              ? '#4ade80'
+              : '#fb923c';
       this.vfx.addSlash(
         e.x + Math.cos(e.attackAngle) * 16,
         e.y + Math.sin(e.attackAngle) * 16,
         e.attackAngle,
         e.radius + 26,
-        isIce ? '#7dd3fc' : '#fb923c',
+        slashColor,
         '#ffffff',
         Math.round(e.homeX) % 2 === 0 ? 'left' : 'right'
       );
@@ -3339,9 +3841,27 @@ export class TopDownXianxiaEngine {
       const ang = e.attackAngle;
       const isIce = e.kind === 'snow_sprite';
       const isBamboo = e.kind === 'bamboo_mage';
-      const projKind = isIce ? 'ice_shard' : isBamboo ? 'bamboo_orb' : 'enemy_orb';
-      const projSpeed = isIce ? 250 : isBamboo ? 220 : 210;
-      const projColor = isIce ? '#67e8f9' : isBamboo ? '#34d399' : '#e879f9';
+      const isLava = e.kind === 'lava_mage';
+      const isPoison = e.kind === 'carnivore_flower';
+      const projKind = isIce
+        ? 'ice_shard'
+        : isBamboo
+          ? 'bamboo_orb'
+          : isLava
+            ? 'fireball'
+            : isPoison
+              ? 'poison_spit'
+              : 'enemy_orb';
+      const projSpeed = isIce ? 250 : isLava ? 245 : isPoison ? 232 : isBamboo ? 220 : 210;
+      const projColor = isIce
+        ? '#67e8f9'
+        : isLava
+          ? '#fb923c'
+          : isPoison
+            ? '#4ade80'
+            : isBamboo
+              ? '#34d399'
+              : '#e879f9';
 
       this.projectiles.push({
         id: this.nextId++,
@@ -3354,7 +3874,7 @@ export class TopDownXianxiaEngine {
         vy: Math.sin(ang) * projSpeed,
         speed: projSpeed,
         damage: e.damage,
-        radius: isIce ? 9 : 10,
+        radius: isLava ? 11 : isIce ? 9 : 10,
         color: projColor,
         life: 1.9,
         targetEnemyId: null,
@@ -3380,9 +3900,17 @@ export class TopDownXianxiaEngine {
     targetY: number,
     remotes: RemotePlayerState[]
   ): void {
-    const bossKind: 'world_boss' | 'ice_phoenix_boss' =
-      boss.kind === 'ice_phoenix_boss' ? 'ice_phoenix_boss' : 'world_boss';
+    const bossKind: BossEnemyKind =
+      boss.kind === 'ice_phoenix_boss'
+        ? 'ice_phoenix_boss'
+        : boss.kind === 'fire_qilin_boss'
+          ? 'fire_qilin_boss'
+          : boss.kind === 'poison_serpent_boss'
+            ? 'poison_serpent_boss'
+            : 'world_boss';
     const isFrost = bossKind === 'ice_phoenix_boss';
+    const isFire = bossKind === 'fire_qilin_boss';
+    const isPoison = bossKind === 'poison_serpent_boss';
     const p = this.player;
     const pSafe = getRegionAt(p.x, p.y, this.zoneId).isSafeZone;
 
@@ -3418,7 +3946,7 @@ export class TopDownXianxiaEngine {
           shape: 'circle',
           x: pt.x,
           y: pt.y,
-          radius: 58,
+          radius: isFire || isPoison ? 64 : 58,
           angle: 0,
           length: 0,
           width: 0,
@@ -3427,20 +3955,21 @@ export class TopDownXianxiaEngine {
           damage: boss.damage,
         });
       }
-      this.vfx.addText(
-        boss.x,
-        boss.y - 68,
-        isFrost ? 'BĂNG PHƯỢNG · MƯA BĂNG TRỤ!' : 'HUYẾT MA LONG · HUYẾT LÔI GIÁNG!',
-        '#fda4af',
-        12
-      );
+      const callout = isFrost
+        ? 'BĂNG PHƯỢNG · MƯA BĂNG TRỤ!'
+        : isFire
+          ? 'HỎA KỲ LÂN · MƯA THIÊN THẠCH LỬA!'
+          : isPoison
+            ? 'CỬU U ĐỘC XÀ · ĐẦM ĐỘC BÙNG PHÁT!'
+            : 'HUYẾT MA LONG · HUYẾT LÔI GIÁNG!';
+      this.vfx.addText(boss.x, boss.y - 68, callout, '#fda4af', 12);
       return;
     }
 
     if (skill === 'breath_sweep') {
       // Skill 2: Glowing red Cone or Line aimed at target
       const aim = Math.atan2(targetY - boss.y, targetX - boss.x);
-      const useLine = boss.bossSkillCycle % 2 === 0;
+      const useLine = isFire ? true : isPoison ? false : boss.bossSkillCycle % 2 === 0;
       this.bossTelegraphs.push({
         id: this.nextId++,
         bossId: boss.id,
@@ -3451,19 +3980,20 @@ export class TopDownXianxiaEngine {
         y: boss.y,
         radius: 0,
         angle: aim,
-        length: useLine ? 285 : 255,
-        width: useLine ? 76 : 0.48,
+        length: isFire ? 310 : isPoison ? 275 : useLine ? 285 : 255,
+        width: isFire ? 82 : isPoison ? 0.62 : useLine ? 76 : 0.48,
         timer: 1.12,
         maxTimer: 1.12,
         damage: Math.round(boss.damage * 1.15),
       });
-      this.vfx.addText(
-        boss.x,
-        boss.y - 68,
-        isFrost ? 'HÀN BĂNG THỔ TỨC!' : 'HUYẾT DIỄM QUÉT NGANG!',
-        '#fda4af',
-        12
-      );
+      const callout = isFrost
+        ? 'HÀN BĂNG THỔ TỨC!'
+        : isFire
+          ? 'KỲ LÂN HỎA XUNG PHONG!'
+          : isPoison
+            ? 'CỬU U ĐỘC VỤ PHUN TRÀO!'
+            : 'HUYẾT DIỄM QUÉT NGANG!';
+      this.vfx.addText(boss.x, boss.y - 68, callout, '#fda4af', 12);
       return;
     }
 
@@ -3471,14 +4001,16 @@ export class TopDownXianxiaEngine {
     boss.bossRoarTimer = 1.2;
     this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.35);
     this.audio.playDomainExpansion();
-    this.vfx.addRing(boss.x, boss.y, 130, isFrost ? '#7dd3fc' : '#f43f5e', 0.45, 0.16);
-    this.vfx.addText(
-      boss.x,
-      boss.y - 72,
-      isFrost ? 'CUỒNG NỘ · TUYỆT BĂNG BẠO TẠC!' : 'CUỒNG NỘ · HUYẾT SÁT NỘ HỐNG!',
-      '#fef08a',
-      13
-    );
+    const ringCol = isFrost ? '#7dd3fc' : isFire ? '#f97316' : isPoison ? '#22c55e' : '#f43f5e';
+    this.vfx.addRing(boss.x, boss.y, 130, ringCol, 0.45, 0.16);
+    const roarText = isFrost
+      ? 'CUỒNG NỘ · TUYỆT BĂNG BẠO TẠC!'
+      : isFire
+        ? 'CUỒNG NỘ · VIÊM HOÀNG BẠO VIÊM!'
+        : isPoison
+          ? 'CUỒNG NỘ · VẠN ĐỘC PHỆ THIÊN!'
+          : 'CUỒNG NỘ · HUYẾT SÁT NỘ HỐNG!';
+    this.vfx.addText(boss.x, boss.y - 72, roarText, '#fef08a', 13);
 
     // Gentle outward gust if player is standing right on top of the Boss
     if (!pSafe && p.animState !== 'dead') {
@@ -3525,12 +4057,48 @@ export class TopDownXianxiaEngine {
     const pSafe = getRegionAt(p.x, p.y, this.zoneId).isSafeZone;
     const remotes = this.network.getRemotePlayers();
     const isFrost = h.bossKind === 'ice_phoenix_boss';
+    const isFire = h.bossKind === 'fire_qilin_boss';
+    const isPoison = h.bossKind === 'poison_serpent_boss';
 
     if (h.skillKind === 'multi_circle') {
       if (isFrost) {
         this.vfx.addIcePillar(h.x, h.y);
         this.vfx.addRing(h.x, h.y, h.radius, '#67e8f9', 0.42, 0.2);
         this.vfx.burst(h.x, h.y, 16, ['#38bdf8', '#e0f2fe', '#ffffff'], 55, 165, 3.5, true);
+      } else if (isFire) {
+        // Meteor fire drop + lingering burning crater
+        this.vfx.addLightning(h.x - 45, h.y - 250, h.x, h.y, '#f97316', true, 0.36);
+        this.vfx.addRing(h.x, h.y, h.radius, '#ef4444', 0.44, 0.24);
+        this.vfx.addRing(h.x, h.y, h.radius * 0.6, '#fde047', 0.34, 0.16);
+        this.vfx.burst(h.x, h.y, 20, ['#ef4444', '#fb923c', '#fde047'], 65, 195, 3.8, true);
+        this.groundHazards.push({
+          id: this.nextId++,
+          kind: 'fire_trail',
+          x: h.x,
+          y: h.y,
+          radius: 44,
+          life: 4.0,
+          maxLife: 4.0,
+          tickTimer: 0.4,
+          damagePerTick: Math.max(8, Math.round(h.damage * 0.24)),
+          seed: Math.random() * Math.PI * 2,
+        });
+      } else if (isPoison) {
+        // Erupting venom geyser + lingering bubbling poison pool!
+        this.vfx.addRing(h.x, h.y, h.radius, '#22c55e', 0.46, 0.22);
+        this.vfx.burst(h.x, h.y, 18, ['#22c55e', '#a3e635', '#ecfccb'], 55, 175, 3.5, true);
+        this.groundHazards.push({
+          id: this.nextId++,
+          kind: 'poison_pool',
+          x: h.x,
+          y: h.y,
+          radius: 56,
+          life: 6.5,
+          maxLife: 6.5,
+          tickTimer: 0.45,
+          damagePerTick: Math.max(9, Math.round(h.damage * 0.24)),
+          seed: Math.random() * Math.PI * 2,
+        });
       } else {
         this.vfx.addLightning(h.x, h.y - 240, h.x, h.y, '#fb7185', false, 0.42);
         this.vfx.addLightning(h.x + 6, h.y - 240, h.x, h.y, '#fde047', false, 0.34);
@@ -3551,43 +4119,99 @@ export class TopDownXianxiaEngine {
       );
       const midX = h.x + Math.cos(h.angle) * (h.length * 0.55);
       const midY = h.y + Math.sin(h.angle) * (h.length * 0.55);
-      this.vfx.burst(
-        midX,
-        midY,
-        24,
-        isFrost ? ['#38bdf8', '#a5f3fc', '#ffffff'] : ['#ef4444', '#fb923c', '#fde047'],
-        65,
-        210,
-        4,
-        true
-      );
+      const burstCols = isFrost
+        ? ['#38bdf8', '#a5f3fc', '#ffffff']
+        : isPoison
+          ? ['#22c55e', '#a3e635', '#ecfccb']
+          : ['#ef4444', '#fb923c', '#fde047'];
+      this.vfx.burst(midX, midY, 24, burstCols, 65, 210, 4, true);
+
+      // Hỏa Kỳ Lân charges forward along the red line leaving 5 blazing fire_trail pools!
+      if (isFire && h.shape === 'line') {
+        const boss = this.enemies.find((e) => e.id === h.bossId && e.alive);
+        const startX = h.x;
+        const startY = h.y;
+        if (boss) {
+          const steps = 6;
+          const stepDist = (h.length * 0.72) / steps;
+          for (let s = 0; s < steps; s++) {
+            this.moveWithWorldCollision(
+              boss,
+              Math.cos(h.angle) * stepDist,
+              Math.sin(h.angle) * stepDist,
+              boss.radius * 0.8
+            );
+          }
+        }
+        for (let k = 0; k < 5; k++) {
+          const frac = (k + 0.5) / 5;
+          const fx = startX + Math.cos(h.angle) * (h.length * 0.85 * frac);
+          const fy = startY + Math.sin(h.angle) * (h.length * 0.85 * frac);
+          this.groundHazards.push({
+            id: this.nextId++,
+            kind: 'fire_trail',
+            x: fx,
+            y: fy,
+            radius: 40,
+            life: 5.2,
+            maxLife: 5.2,
+            tickTimer: 0.4,
+            damagePerTick: Math.max(9, Math.round(h.damage * 0.22)),
+            seed: k * 1.25 + Math.random(),
+          });
+        }
+      } else if (isPoison && h.shape === 'cone') {
+        // Cửu U Độc Xà Vương sprays venom cone leaving 3 bubbling poison pools!
+        for (let k = -1; k <= 1; k++) {
+          const a = h.angle + k * 0.34;
+          const dist = h.length * (k === 0 ? 0.62 : 0.52);
+          this.groundHazards.push({
+            id: this.nextId++,
+            kind: 'poison_pool',
+            x: h.x + Math.cos(a) * dist,
+            y: h.y + Math.sin(a) * dist,
+            radius: 48,
+            life: 6.0,
+            maxLife: 6.0,
+            tickTimer: 0.45,
+            damagePerTick: Math.max(9, Math.round(h.damage * 0.22)),
+            seed: (k + 2) * 1.7 + Math.random(),
+          });
+        }
+      }
+
       this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.36);
       this.audio.playHit(true);
     } else {
       // enrage_nova
-      this.vfx.addRing(h.x, h.y, h.radius, isFrost ? '#38bdf8' : '#ef4444', 0.58, 0.28);
+      const novaCol = isFrost ? '#38bdf8' : isFire ? '#f97316' : isPoison ? '#22c55e' : '#ef4444';
+      this.vfx.addRing(h.x, h.y, h.radius, novaCol, 0.58, 0.28);
       this.vfx.addRing(h.x, h.y, h.radius * 0.65, '#facc15', 0.44, 0.16);
-      this.vfx.burst(
-        h.x,
-        h.y,
-        34,
-        isFrost ? ['#38bdf8', '#e0f2fe', '#ffffff'] : ['#ef4444', '#facc15', '#ffffff'],
-        75,
-        250,
-        4.5,
-        true
-      );
+      const novaCols = isFrost
+        ? ['#38bdf8', '#e0f2fe', '#ffffff']
+        : isPoison
+          ? ['#22c55e', '#a3e635', '#ecfccb']
+          : ['#ef4444', '#fb923c', '#facc15', '#ffffff'];
+      this.vfx.burst(h.x, h.y, 34, novaCols, 75, 250, 4.5, true);
       this.shakeTrauma = Math.min(1, this.shakeTrauma + 0.58);
       this.audio.playDomainExpansion();
 
       // Radial storm orbs from Nova center
+      const projKind = isFrost
+        ? 'ice_shard'
+        : isFire
+          ? 'fireball'
+          : isPoison
+            ? 'poison_spit'
+            : 'enemy_orb';
+      const projCol = isFrost ? '#67e8f9' : isFire ? '#fb923c' : isPoison ? '#4ade80' : '#fb7185';
       for (let k = 0; k < 10; k++) {
         const ang = (k / 10) * Math.PI * 2 + this.worldTime;
         this.projectiles.push({
           id: this.nextId++,
           fromPlayer: false,
           fromRemote: false,
-          kind: isFrost ? 'ice_shard' : 'enemy_orb',
+          kind: projKind,
           x: h.x,
           y: h.y,
           vx: Math.cos(ang) * 205,
@@ -3595,11 +4219,28 @@ export class TopDownXianxiaEngine {
           speed: 205,
           damage: Math.round(h.damage * 0.55),
           radius: 10,
-          color: isFrost ? '#67e8f9' : '#fb7185',
+          color: projCol,
           life: 1.75,
           targetEnemyId: null,
           homing: false,
         });
+      }
+      if (isPoison || isFire) {
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2 + 0.4;
+          this.groundHazards.push({
+            id: this.nextId++,
+            kind: isFire ? 'fire_trail' : 'poison_pool',
+            x: h.x + Math.cos(ang) * 105,
+            y: h.y + Math.sin(ang) * 105,
+            radius: 46,
+            life: 5.5,
+            maxLife: 5.5,
+            tickTimer: 0.45,
+            damagePerTick: Math.max(9, Math.round(h.damage * 0.22)),
+            seed: k * 1.6 + Math.random(),
+          });
+        }
       }
     }
 
@@ -3781,6 +4422,9 @@ export class TopDownXianxiaEngine {
               );
             }
           }
+          if (fs.fromPlayer) {
+            this.tryHitDpsSteleInRadius(fs.x, fs.y, 60, fs.damage, Math.random() < 0.25);
+          }
         }
       } else {
         fs.life -= dt;
@@ -3904,6 +4548,29 @@ export class TopDownXianxiaEngine {
             }
           }
         }
+        // Allow local player projectiles to strike Thạch Bi Thí Luyện (DPS Test Stele)!
+        if (!shouldRemove && proj.fromPlayer && this.zoneConfig.dpsStelePosition) {
+          const st = this.zoneConfig.dpsStelePosition;
+          if (
+            !(proj.hitIds && proj.hitIds.has('__dps_stele__')) &&
+            Math.hypot(st.x - proj.x, st.y - proj.y) <= proj.radius + 26
+          ) {
+            const crit = Math.random() < 0.22;
+            const dmg = crit ? Math.round(proj.damage * 1.4) : proj.damage;
+            if (proj.aoeRadius && proj.aoeRadius > 0) {
+              this.vfx.addRing(proj.x, proj.y, proj.aoeRadius, '#c084fc', 0.34, 0.18);
+              this.vfx.burst(proj.x, proj.y, 14, ['#c084fc', '#fde047', '#ffffff'], 45, 165, 3, true);
+              this.audio.playThunder();
+            }
+            this.hitDpsStele(dmg, crit);
+            if (proj.piercing) {
+              proj.hitIds?.add('__dps_stele__');
+            } else {
+              shouldRemove = true;
+            }
+          }
+        }
+
         if (shouldRemove) this.projectiles.splice(i, 1);
       } else {
         // Hostile enemy orb hitting local player
@@ -4075,6 +4742,7 @@ export class TopDownXianxiaEngine {
     p.hp = Math.max(0, p.hp - remaining);
     p.hitFlashTimer = 0.16;
     p.invulnTimer = 0.45;
+    this.cancelGathering();
     const wasMed = p.animState === 'meditate';
     if (wasMed) {
       p.animState = 'idle';
@@ -4152,6 +4820,10 @@ export class TopDownXianxiaEngine {
     if (nearest) {
       return Math.atan2(nearest.y - this.player.y, nearest.x - this.player.x);
     }
+    const stele = this.zoneConfig.dpsStelePosition;
+    if (stele && Math.hypot(stele.x - this.player.x, stele.y - this.player.y) <= maxRange) {
+      return Math.atan2(stele.y - this.player.y, stele.x - this.player.x);
+    }
     if (Math.hypot(this.joyX, this.joyY) > 0.15) {
       return Math.atan2(this.joyY, this.joyX);
     }
@@ -4210,15 +4882,60 @@ export class TopDownXianxiaEngine {
     ctx.save();
     ctx.translate(-camX, -camY);
 
+    const viewport = {
+      camX,
+      camY,
+      viewW: this.viewW,
+      viewH: this.viewH,
+      margin: VIEWPORT_CULL_MARGIN,
+    };
+
     // 1. Visible Tilemap Ground Pass + Micro-Decals (strictly culled!)
     this.renderVisibleTiles(ctx, camX, camY);
 
-    // 2. Permanent Sacred Altar Formation on Zone Boss Arena ground
-    this.renderBossAltarFormation(ctx);
+    // 2. Permanent Sacred Altar Formation + Town Plaza Tụ Linh Trận (strictly culled!)
+    if (
+      isInViewport(
+        this.zoneConfig.bossAltarCenter.x,
+        this.zoneConfig.bossAltarCenter.y,
+        camX,
+        camY,
+        this.viewW,
+        this.viewH,
+        VIEWPORT_CULL_MARGIN
+      )
+    ) {
+      this.renderBossAltarFormation(ctx);
+    }
+    if (
+      this.zoneConfig.plazaFormationCenter &&
+      this.zoneConfig.plazaFormationRadius &&
+      isInViewport(
+        this.zoneConfig.plazaFormationCenter.x,
+        this.zoneConfig.plazaFormationCenter.y,
+        camX,
+        camY,
+        this.viewW,
+        this.viewH,
+        VIEWPORT_CULL_MARGIN
+      )
+    ) {
+      drawPlazaSpiritFormation(
+        ctx,
+        this.zoneConfig.plazaFormationCenter.x,
+        this.zoneConfig.plazaFormationCenter.y,
+        this.zoneConfig.plazaFormationRadius,
+        this.worldTime,
+        this.isPlayerInPlazaFormation() && this.player.animState === 'meditate'
+      );
+    }
 
-    // 2b. Scorched Heavenly Tribulation Ground Cracks + Active Bagua Formation Array
+    // 2b. Scorched Heavenly Tribulation Ground Cracks + Boss Fire/Poison Ground Hazards + Active Bagua Formation
     if (this.groundCracks.length > 0) {
       drawGroundCracks(ctx, this.groundCracks);
+    }
+    if (this.groundHazards.length > 0) {
+      drawGroundHazards(ctx, this.groundHazards, this.worldTime, camX, camY, this.viewW, this.viewH);
     }
     if (this.activeFormation) {
       drawBaguaFormationGround(ctx, this.activeFormation, this.worldTime);
@@ -4236,8 +4953,8 @@ export class TopDownXianxiaEngine {
       }
     }
 
-    // 4. Auto-Aim Target Lock-On Ring + Boss AoE Telegraph Circles on Ground
-    this.renderGroundIndicators(ctx);
+    // 4. Auto-Aim Target Lock-On Ring + Boss AoE Telegraph Circles on Ground (culled)
+    this.renderGroundIndicators(ctx, camX, camY);
 
     // 5. Ground VFX (Sword Rain formations, shockwave rings, Qi dash afterimages)
     this.vfx.renderGroundEffects(ctx, this.worldTime, this.charRenderer);
@@ -4247,10 +4964,10 @@ export class TopDownXianxiaEngine {
       drawFlightTrail(ctx, this.flightTrail, this.sectId);
     }
 
-    // 6. Dropped Loot Orbs & Spirit Stones
-    this.renderDrops(ctx);
+    // 6. Dropped Loot Orbs & Spirit Stones (culled)
+    this.renderDrops(ctx, camX, camY);
 
-    // 7. STRICT Y-SORTING PASS (Architecture + Swaying Flora + Wildlife + NPCs + Monsters + Boss + Bots + Pet + Flags + Player!)
+    // 7. STRICT Y-SORTING PASS (Architecture + Resources + Swaying Flora + Wildlife + NPCs + Monsters + Boss + Bots + Pet + Flags + Player!)
     const drawables: DrawableItem[] = [];
     const nameplates: Array<{
       id: string;
@@ -4265,17 +4982,12 @@ export class TopDownXianxiaEngine {
       subColor?: string;
       chatBubble?: string | null;
     }> = [];
-    const pad = 210;
+    const pad = VIEWPORT_CULL_MARGIN;
 
-    // Props & Architecture (with gentle wind-sway on trees & animated ripples on lotus_pond!)
+    // Props & Architecture (strictly culled + wind-sway + DPS Stele shudder/flash + animated ripples on lotus_pond!)
     for (let i = 0; i < this.map.props.length; i++) {
       const prop = this.map.props[i];
-      if (
-        prop.x < camX - pad ||
-        prop.x > camX + this.viewW + pad ||
-        prop.y < camY - pad ||
-        prop.y > camY + this.viewH + pad
-      ) {
+      if (!isInViewport(prop.x, prop.y, camX, camY, this.viewW, this.viewH, pad)) {
         continue;
       }
       const img = this.sprites.props[prop.kind];
@@ -4284,7 +4996,24 @@ export class TopDownXianxiaEngine {
         prop.kind === 'peach_tree' ||
         prop.kind === 'spirit_pine' ||
         prop.kind === 'bamboo_cluster' ||
-        prop.kind === 'snow_pine';
+        prop.kind === 'snow_pine' ||
+        prop.kind === 'weeping_willow' ||
+        prop.kind === 'qi_cactus';
+
+      if (prop.kind === 'dps_stele') {
+        nameplates.push({
+          id: 'dps_stele',
+          x: prop.x,
+          y: prop.y - 68,
+          width: 112,
+          height: 24,
+          priority: 3,
+          text: 'Thạch Bi Thí Luyện',
+          color: '#e0f2fe',
+          subText: '✦ Đánh để đo DPS',
+          subColor: '#38bdf8',
+        });
+      }
 
       drawables.push({
         sortY: prop.y + (prop.sortYOffset ?? 0),
@@ -4316,11 +5045,27 @@ export class TopDownXianxiaEngine {
             c.drawImage(img, Math.round(-img.width / 2), Math.round(-img.height + 8));
             c.restore();
           } else {
+            const steleShakeX =
+              prop.kind === 'dps_stele' && this.dpsSteleShake > 0
+                ? Math.sin(this.worldTime * 110) * 3.2
+                : 0;
             c.drawImage(
               img,
-              Math.round(prop.x - img.width / 2),
+              Math.round(prop.x - img.width / 2 + steleShakeX),
               Math.round(prop.y - img.height + 8 + bobY)
             );
+            if (prop.kind === 'dps_stele' && this.dpsSteleFlash > 0) {
+              c.save();
+              c.globalCompositeOperation = 'lighter';
+              c.fillStyle = 'rgba(224, 242, 254, 0.55)';
+              c.fillRect(
+                Math.round(prop.x - 14 + steleShakeX),
+                Math.round(prop.y - 60),
+                28,
+                56
+              );
+              c.restore();
+            }
             // Animated water ripples + Koi fish right on top of Hồ Sen!
             if (prop.kind === 'lotus_pond') {
               c.save();
@@ -4339,31 +5084,66 @@ export class TopDownXianxiaEngine {
               c.ellipse(prop.x + 14, prop.y - 16, r2, r2 * 0.52, 0, 0, Math.PI * 2);
               c.stroke();
               c.restore();
-              this.wildlife.drawWaterCritters(c, this.worldTime, 'pond');
+              this.wildlife.drawWaterCritters(c, this.worldTime, 'pond', camX, camY, this.viewW, this.viewH);
             }
           }
         },
       });
     }
 
-    // Stream Koi rendered on ground water layer
+    // Gatherable Field Resources (Linh Thảo & Mỏ Linh Thạch — strictly culled!)
+    const nearbyRes = this.findNearbyReadyResource();
+    for (let i = 0; i < this.map.resources.length; i++) {
+      const node = this.map.resources[i];
+      if (!isInViewport(node.x, node.y, camX, camY, this.viewW, this.viewH, pad)) {
+        continue;
+      }
+      const respawn = this.resourceRespawns.get(node.id) ?? 0;
+      const isHighlighted = nearbyRes?.id === node.id;
+      drawables.push({
+        sortY: node.y,
+        draw: (c) =>
+          drawResourceNode(
+            c,
+            node.x,
+            node.y,
+            node.kind,
+            node.accentColor,
+            respawn,
+            RESOURCE_RESPAWN_SECONDS,
+            this.worldTime,
+            isHighlighted
+          ),
+      });
+      if (isHighlighted && respawn <= 0) {
+        nameplates.push({
+          id: `res_${node.id}`,
+          x: node.x,
+          y: node.y - 30,
+          width: node.name.length * 5.2 + 22,
+          height: 15,
+          priority: 3,
+          text: `✦ ${node.name}`,
+          color: node.kind === 'spirit_herb_node' ? '#86efac' : '#7dd3fc',
+        });
+      }
+    }
+
+    // Stream Koi rendered on ground water layer (culled via viewport)
     drawables.push({
       sortY: 0,
       draw: (c) => {
-        this.wildlife.drawWaterCritters(c, this.worldTime, 'stream');
+        this.wildlife.drawWaterCritters(c, this.worldTime, 'stream', camX, camY, this.viewW, this.viewH);
       },
     });
 
-    // Grounded Ambient Wildlife (Tiên Hạc perched, Linh Lộc, Tuyết Hồ, Cú Tuyết)
+    // Grounded Ambient Wildlife (Tiên Hạc perched, Linh Lộc, Tuyết Hồ, Cú Tuyết, Thằn Lằn Lửa, Cóc Linh)
     for (const cr of this.wildlife.critters) {
-      if (cr.kind === 'koi' || cr.kind === 'butterfly') continue;
+      if (cr.kind === 'koi' || cr.kind === 'butterfly' || cr.kind === 'fire_bird' || cr.kind === 'venom_dragonfly') {
+        continue;
+      }
       if (cr.kind === 'crane' && cr.state === 'fly') continue;
-      if (
-        cr.x < camX - pad ||
-        cr.x > camX + this.viewW + pad ||
-        cr.y < camY - pad ||
-        cr.y > camY + this.viewH + pad
-      ) {
+      if (!isInViewport(cr.x, cr.y, camX, camY, this.viewW, this.viewH, pad)) {
         continue;
       }
       drawables.push({
@@ -4526,11 +5306,11 @@ export class TopDownXianxiaEngine {
       drawables[i].draw(ctx);
     }
 
-    // 7b. Sky Ambient Wildlife (Soaring Tiên Hạc with ground shadow + glowing Bướm linh khí!)
-    this.wildlife.drawSkyCritters(ctx, this.worldTime);
+    // 7b. Sky Ambient Wildlife (Soaring Tiên Hạc, Bướm, Hỏa Tước, Chuồn Chuồn Độc — culled!)
+    this.wildlife.drawSkyCritters(ctx, this.worldTime, camX, camY, this.viewW, this.viewH);
 
-    // 8. Flying Swords, Thunder Orbs, Talisman Seals, Pet Orbs & Blazing Blade Waves
-    this.renderProjectiles(ctx);
+    // 8. Flying Swords, Thunder Orbs, Talisman Seals, Pet Orbs, Fireballs, Poison Spit & Blade Waves (culled!)
+    this.renderProjectiles(ctx, camX, camY);
 
     // 9. Foreground Additive VFX (Crescent Slashes, Giant Falling Swords, Lightning, Damage Pops)
     this.vfx.renderForegroundEffects(ctx, this.sprites.giantSword);
@@ -4607,6 +5387,26 @@ export class TopDownXianxiaEngine {
         ctx.globalAlpha = pt.alpha * 0.8;
         ctx.fillStyle = i % 2 === 0 ? '#fb7185' : '#facc15';
         ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+      } else if (theme === 'sandstorm') {
+        const isSpark = i % 4 === 0;
+        ctx.globalAlpha = isSpark ? 0.85 : pt.alpha * 0.6;
+        ctx.fillStyle = isSpark ? (i % 8 === 0 ? '#facc15' : '#fb923c') : '#fdba74';
+        if (isSpark) {
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+        } else {
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 7, 1);
+        }
+      } else if (theme === 'poison_mist') {
+        const isFly = i % 3 === 0;
+        ctx.globalAlpha = isFly ? 0.55 + Math.sin(pt.phase * 2.4) * 0.35 : pt.alpha * 0.24;
+        ctx.fillStyle = isFly ? '#bef264' : '#22c55e';
+        if (isFly) {
+          ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 2, 2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(Math.round(pt.x), Math.round(pt.y), 9 + (i % 5) * 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
         // snow
         ctx.globalAlpha = pt.alpha * 0.88;
@@ -4625,6 +5425,8 @@ export class TopDownXianxiaEngine {
     const endR = Math.min(this.map.rows - 1, Math.ceil((camY + this.viewH) / TILE_SIZE));
     const waterFrame = Math.floor(this.worldTime * 3) % 2 === 1;
     const cloudFrame = Math.floor(this.worldTime * 2) % 2 === 1;
+    const lavaFrame = Math.floor(this.worldTime * 2.6) % 2 === 1;
+    const poisonFrame = Math.floor(this.worldTime * 2.2) % 2 === 1;
 
     for (let r = startR; r <= endR; r++) {
       const rowOff = r * this.map.cols;
@@ -4637,7 +5439,11 @@ export class TopDownXianxiaEngine {
             ? this.sprites.waterAlt
             : tileId === TILE_CLOUD_WATER && cloudFrame
               ? this.sprites.cloudWaterAlt
-              : this.sprites.tiles[tileId] ?? this.sprites.tiles[0];
+              : tileId === TILE_LAVA && lavaFrame
+                ? this.sprites.lavaAlt
+                : tileId === TILE_POISON_WATER && poisonFrame
+                  ? this.sprites.poisonWaterAlt
+                  : this.sprites.tiles[tileId] ?? this.sprites.tiles[0];
         const px = c * TILE_SIZE;
         ctx.drawImage(img, px, py);
 
@@ -4677,7 +5483,7 @@ export class TopDownXianxiaEngine {
     ctx.restore();
   }
 
-  private renderGroundIndicators(ctx: CanvasRenderingContext2D): void {
+  private renderGroundIndicators(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     // Auto-Aim Lock-On Reticle under nearest hostile target
     if (this.phase === 'playing') {
       const locked = this.findNearestHostileEnemy(350);
@@ -4695,9 +5501,10 @@ export class TopDownXianxiaEngine {
       }
     }
 
-    // Short directional lunge warning indicator for Melee mobs winding up
+    // Short directional lunge warning indicator for Melee mobs winding up (culled)
     for (const e of this.enemies) {
       if (!e.alive || e.isBoss || e.combatPhase !== 'windup' || e.windupTimer <= 0) continue;
+      if (!isInViewport(e.x, e.y, camX, camY, this.viewW, this.viewH, VIEWPORT_CULL_MARGIN)) continue;
       const prog = Math.max(0, Math.min(1, 1 - e.windupTimer / Math.max(0.1, e.windupDuration)));
       ctx.save();
       ctx.translate(Math.round(e.x), Math.round(e.y));
@@ -4716,8 +5523,9 @@ export class TopDownXianxiaEngine {
       ctx.restore();
     }
 
-    // Glowing Red Boss Ground Telegraphs (Circle, Nova, Line, Cone — 1.0s to 1.2s warning!)
+    // Glowing Red Boss Ground Telegraphs (Circle, Nova, Line, Cone — culled!)
     for (const h of this.bossTelegraphs) {
+      if (!isInViewport(h.x, h.y, camX, camY, this.viewW, this.viewH, VIEWPORT_CULL_MARGIN + 120)) continue;
       const progress = Math.max(0, Math.min(1, 1 - h.timer / Math.max(0.1, h.maxTimer)));
       const pulse = 0.72 + Math.sin(this.worldTime * 22) * 0.28;
       ctx.save();
@@ -4798,8 +5606,9 @@ export class TopDownXianxiaEngine {
     }
   }
 
-  private renderDrops(ctx: CanvasRenderingContext2D): void {
+  private renderDrops(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     for (const d of this.drops) {
+      if (!isInViewport(d.x, d.y, camX, camY, this.viewW, this.viewH, VIEWPORT_CULL_MARGIN)) continue;
       const bob = Math.sin(this.worldTime * 6 + d.id) * 2.5;
       const x = Math.round(d.x);
       const y = Math.round(d.y + bob);
@@ -4992,7 +5801,15 @@ export class TopDownXianxiaEngine {
       const orbX = e.x + Math.cos(e.attackAngle) * 14;
       const orbY = e.y - 12 + Math.sin(e.attackAngle) * 6;
       const orbColor =
-        e.kind === 'snow_sprite' ? '#67e8f9' : e.kind === 'bamboo_mage' ? '#34d399' : '#e879f9';
+        e.kind === 'snow_sprite'
+          ? '#67e8f9'
+          : e.kind === 'lava_mage'
+            ? '#fb923c'
+            : e.kind === 'carnivore_flower'
+              ? '#4ade80'
+              : e.kind === 'bamboo_mage'
+                ? '#34d399'
+                : '#e879f9';
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = orbColor;
@@ -5035,9 +5852,10 @@ export class TopDownXianxiaEngine {
     }
   }
 
-  private renderProjectiles(ctx: CanvasRenderingContext2D): void {
+  private renderProjectiles(ctx: CanvasRenderingContext2D, camX: number, camY: number): void {
     const sword = this.sprites.flyingSword;
     for (const proj of this.projectiles) {
+      if (!isInViewport(proj.x, proj.y, camX, camY, this.viewW, this.viewH, VIEWPORT_CULL_MARGIN)) continue;
       const ang = Math.atan2(proj.vy, proj.vx);
       ctx.save();
       ctx.translate(Math.round(proj.x), Math.round(proj.y - 10));
@@ -5187,6 +6005,38 @@ export class TopDownXianxiaEngine {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
         ctx.arc(0, 0, proj.radius * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (proj.kind === 'fireball') {
+        // Volcanic fireball comet from Dung Nham Pháp Sư & Hỏa Kỳ Lân!
+        ctx.rotate(ang);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.5)';
+        ctx.beginPath();
+        ctx.ellipse(-5, 0, proj.radius * 1.35, proj.radius * 0.72, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.arc(2, 0, proj.radius * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(3, 0, proj.radius * 0.36, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (proj.kind === 'poison_spit') {
+        // Acidic emerald venom globule from Hoa Ăn Thịt & Cửu U Độc Xà Vương!
+        ctx.rotate(ang);
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.48)';
+        ctx.beginPath();
+        ctx.ellipse(-3, 0, proj.radius * 1.25, proj.radius * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#4ade80';
+        ctx.beginPath();
+        ctx.arc(2, 0, proj.radius * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ecfccb';
+        ctx.beginPath();
+        ctx.arc(3, 0, proj.radius * 0.3, 0, Math.PI * 2);
         ctx.fill();
       } else {
         ctx.globalCompositeOperation = 'lighter';
@@ -5423,6 +6273,30 @@ export class TopDownXianxiaEngine {
       bannerTone: this.bannerTone,
       monstersSlain: this.monstersSlain,
       damageBonusPct: Math.round((derived.attackMult - 1) * 100),
+      nearbyResource: (() => {
+        const nr = this.findNearbyReadyResource();
+        return nr ? { id: nr.id, kind: nr.kind, name: nr.name } : null;
+      })(),
+      gatherProgress: this.gatheringNodeId
+        ? Number(Math.min(1, this.gatherTimer / RESOURCE_GATHER_DURATION).toFixed(2))
+        : 0,
+      gatheringName: this.gatheringNodeId
+        ? this.map.resources.find((r) => r.id === this.gatheringNodeId)?.name ?? null
+        : null,
+      inPlazaFormation: this.isPlayerInPlazaFormation(),
+      dpsMeter: (() => {
+        if (this.dpsSteleHits.length === 0 || this.worldTime - this.dpsLastHitTime > 8.0) {
+          return null;
+        }
+        const stats = computeRollingDps(this.dpsSteleHits, this.worldTime, DPS_WINDOW_SECONDS);
+        return {
+          active: true,
+          currentDps: stats.currentDps,
+          peakDps: Math.round(Math.max(this.dpsPeak, stats.currentDps)),
+          totalDamage: stats.totalDamage,
+          hits: stats.hitCount,
+        };
+      })(),
     };
 
     const hash = JSON.stringify(snapshot);

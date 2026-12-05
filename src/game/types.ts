@@ -18,7 +18,11 @@ export type ZoneId =
   | 'u_minh_co_thanh'
   | 'dang_tien_dai';
 
-export type PlayableZoneId = 'thanh_van_chau' | 'huyen_bang_coc';
+export type PlayableZoneId =
+  | 'thanh_van_chau'
+  | 'huyen_bang_coc'
+  | 'xich_hoa_hoang_mac'
+  | 'van_doc_dam_lay';
 
 export type RegionId =
   | 'ben_linh_chu'
@@ -27,7 +31,13 @@ export type RegionId =
   | 'co_kiem_dan'
   | 'tuyet_cang'
   | 'bang_lam'
-  | 'han_bang_dan';
+  | 'han_bang_dan'
+  | 'xich_hoa_cang'
+  | 'hoa_mac'
+  | 'hoa_than_dan'
+  | 'van_doc_cang'
+  | 'doc_dam'
+  | 'cuu_u_dan';
 
 export type Direction4 = 'down' | 'up' | 'left' | 'right';
 
@@ -53,7 +63,19 @@ export type EnemyKind =
   | 'ice_wolf'
   | 'snow_sprite'
   | 'ice_golem'
-  | 'ice_phoenix_boss';
+  | 'ice_phoenix_boss'
+  | 'fire_lion'
+  | 'lava_mage'
+  | 'fire_qilin_boss'
+  | 'venom_spider'
+  | 'carnivore_flower'
+  | 'poison_serpent_boss';
+
+export type BossEnemyKind =
+  | 'world_boss'
+  | 'ice_phoenix_boss'
+  | 'fire_qilin_boss'
+  | 'poison_serpent_boss';
 
 export type EnemyArchetype = 'melee' | 'ranged' | 'boss';
 
@@ -64,7 +86,7 @@ export type BossSkillKind = 'multi_circle' | 'breath_sweep' | 'enrage_nova';
 export interface BossTelegraph {
   id: number;
   bossId: string;
-  bossKind: 'world_boss' | 'ice_phoenix_boss';
+  bossKind: BossEnemyKind;
   skillKind: BossSkillKind;
   shape: BossTelegraphShape;
   x: number;
@@ -90,7 +112,7 @@ export type FormationMode = 'tu_linh' | 'tru_tien';
 
 export type UpgradeId = 'flying_sword' | 'qi_meridian' | 'jade_body';
 
-export type AmbientParticleTheme = 'petals' | 'bamboo' | 'embers' | 'snow';
+export type AmbientParticleTheme = 'petals' | 'bamboo' | 'embers' | 'snow' | 'sandstorm' | 'poison_mist';
 
 export interface Vec2 {
   x: number;
@@ -126,6 +148,15 @@ export type PropKind =
   | 'grand_hall'
   | 'pavilion_alchemy'
   | 'pavilion_library'
+  | 'pagoda_library_3f'
+  | 'alchemy_cauldron'
+  | 'forge_hall'
+  | 'forge_furnace'
+  | 'weapon_rack'
+  | 'market_stall'
+  | 'dps_stele'
+  | 'sword_tomb_cluster'
+  | 'cave_abode'
   | 'cottage_a'
   | 'cottage_b'
   | 'lakeside_pavilion'
@@ -142,7 +173,30 @@ export type PropKind =
   | 'ice_crystal_small'
   | 'snow_pine'
   | 'ice_pillar'
-  | 'frost_lantern';
+  | 'frost_lantern'
+  | 'fire_temple'
+  | 'fire_pillar'
+  | 'desert_ruin'
+  | 'qi_cactus'
+  | 'scorched_tree'
+  | 'venom_hall'
+  | 'glowing_mushroom'
+  | 'weeping_willow'
+  | 'marsh_roots'
+  | 'green_lantern';
+
+export type ResourceNodeKind = 'spirit_herb_node' | 'spirit_ore_node';
+
+export interface ResourceNodeConfig {
+  id: string;
+  kind: ResourceNodeKind;
+  name: string;
+  x: number;
+  y: number;
+  rewardStones: number;
+  rewardTuVi: number;
+  accentColor: string;
+}
 
 export interface WorldProp {
   id: string;
@@ -342,6 +396,21 @@ export interface HudSnapshot {
   // Interactions
   nearbyNpc: WorldNpc | null;
   activeNpcRole: NpcRole | null;
+  nearbyResource: {
+    id: string;
+    name: string;
+    kind: ResourceNodeKind;
+  } | null;
+  gatherProgress: number; // 0..1 when actively harvesting
+  gatheringName: string | null;
+  inPlazaFormation: boolean;
+  dpsMeter: {
+    active: boolean;
+    currentDps: number;
+    peakDps: number;
+    totalDamage: number;
+    hits: number;
+  } | null;
   quests: QuestProgress[];
   upgrades: ShopUpgradeView[];
   hpPillCost: number;

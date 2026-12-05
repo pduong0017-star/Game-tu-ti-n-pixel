@@ -20,6 +20,8 @@ export interface TopDownSpriteBank {
   tiles: Record<number, HTMLCanvasElement>;
   waterAlt: HTMLCanvasElement;
   cloudWaterAlt: HTMLCanvasElement;
+  lavaAlt: HTMLCanvasElement;
+  poisonWaterAlt: HTMLCanvasElement;
   decals: Record<number, HTMLCanvasElement>;
   props: Record<WorldProp['kind'], HTMLCanvasElement>;
   cultivators: Record<RobeTheme, CharacterSpriteSet>;
@@ -885,10 +887,294 @@ const ICE_PHOENIX_1 = [
   '..........................',
 ];
 
+// Zone 3 Melee: Hỏa Sư (Fiery Mane Desert Lion)
+const FIRE_LION_0 = [
+  '....KKK....KKK....',
+  '...KFFFK..KFFFK...',
+  '..KFOOOFFFFOOOFK..',
+  '.KFOOYFFFFFFYOOFK.',
+  '.KFOYFFKKKKFFYOFK.',
+  '.KFOFFKWWWWKFFOFK.',
+  '..KFFKWRFFRWKFFK..',
+  '..KFFKKWWWWKKFFK..',
+  '...KFOOYYYYOOFK...',
+  '..KFFOOFFFFOOFFK..',
+  '.KFOOFFYYYYFFOOFK.',
+  '..KFFKFFFFFFKFFK..',
+  '...KK.KFFFFK.KK...',
+  '.....KFFKKFFK.....',
+  '.....KYYKKYYK.....',
+  '......KKKKKK......',
+  '..................',
+  '..................',
+];
+
+const FIRE_LION_1 = [
+  '..................',
+  '....KKK....KKK....',
+  '...KFFFK..KFFFK...',
+  '..KFOOOFFFFOOOFK..',
+  '.KFOOYFFFFFFYOOFK.',
+  '.KFOYFFKKKKFFYOFK.',
+  '.KFOFFKWWWWKFFOFK.',
+  '..KFFKWRFFRWKFFK..',
+  '..KFFKKWWWWKKFFK..',
+  '...KFOOYYYYOOFK...',
+  '..KFFOOFFFFOOFFK..',
+  '..KFFKFFFFFFKFFK..',
+  '....KFFK..KFFK....',
+  '....KYYK..KYYK....',
+  '.....KK....KK.....',
+  '..................',
+  '..................',
+  '..................',
+];
+
+// Zone 3 Ranged: Dung Nham Pháp Sư (Hooded Magma Cultist with glowing Fireball Staff)
+const LAVA_MAGE_0 = [
+  '......KKKKKK......',
+  '....KKRRRRRRKK....',
+  '...KRRDDDDDDRRK...',
+  '..KRRDKKKKKKDRRK..',
+  '..KRDKKYKKYKKDRK..',
+  '...KDKWKKKKWKDK...',
+  '....KKROOOORKK.KFK',
+  '...KRRRRRRRRRRKWFK',
+  '..KRRDRRRRRRDRRKFK',
+  '..KRDKRRRRRRKDRKDK',
+  '...KK.KRRRRK.KK.KD',
+  '.....KRROORRK...KD',
+  '.....KRRDDRRK...KD',
+  '....KRRDDDDRRK..KK',
+  '....KKDDDDDDKK....',
+  '......KKKKKK......',
+  '..................',
+  '..................',
+];
+
+const LAVA_MAGE_1 = [
+  '..................',
+  '......KKKKKK......',
+  '....KKRRRRRRKK....',
+  '...KRRDDDDDDRRK...',
+  '..KRRDKKKKKKDRRK..',
+  '..KRDKKYKKYKKDRK..',
+  '...KDKWKKKKWKDKFK.',
+  '....KKROOOORKKWFK.',
+  '...KRRRRRRRRRRKFK.',
+  '..KRRDRRRRRRDRRKDK',
+  '..KRDKRRRRRRKDRKD.',
+  '...KK.KRRRRK.KKKD.',
+  '.....KRROORRK..KD.',
+  '....KRRDDDDRRK.KK.',
+  '....KKDDDDDDKK....',
+  '......KKKKKK......',
+  '..................',
+  '..................',
+];
+
+// Zone 3 Boss: Hỏa Kỳ Lân · Phần Thiên Thần Thú (26x24 at 3x = 78x72)
+const FIRE_QILIN_0 = [
+  '....KK..............KK....',
+  '...KYYK............KYYK...',
+  '....KYYK...KKKK...KYYK....',
+  '....KOOYKKRRRRRRKKYOOK....',
+  '...KFOOORRRRRRRRRROOOFK...',
+  '..KFOOYRRKYYYYYYKRRYOOFK..',
+  '..KFOYRRKRWKKKKWRKRRYOFK..',
+  '...KFFRRRRRRRRRRRRRRFFK...',
+  '..KKFOORRDDWWWWDDDRROFKK..',
+  '.KFOOORRRRRYYYYRRRRROOOFK.',
+  'KFOYRKRRRRRRRRRRRRRRKRYOFK',
+  'KFFK.KRRDRRYYYYRRDRRK.KFFK',
+  '.KK..KRRDDYYYYYYDDRRK..KK.',
+  '....KRRRRRRRRRRRRRRRRK....',
+  '....KDRRRROOOOOORRRRDK....',
+  '...KDRRRRRRRRRRRRRRRRDK...',
+  '...KDRRRKRRRRRRRRKRRRDK...',
+  '...KDRRK.KRRRRRRK.KRRDK...',
+  '...KYYK..KDRRRRDK..KYYK...',
+  '....KK...KYYKKYYK...KK....',
+  '..........KK..KK..........',
+  '..........................',
+  '..........................',
+  '..........................',
+];
+
+const FIRE_QILIN_1 = [
+  '..........................',
+  '....KK..............KK....',
+  '...KYYK............KYYK...',
+  '....KYYK...KKKK...KYYK....',
+  '....KOOYKKRRRRRRKKYOOK....',
+  '...KFOOORRRRRRRRRROOOFK...',
+  '..KFOOYRRKYYYYYYKRRYOOFK..',
+  '..KFOYRRKRWKKKKWRKRRYOFK..',
+  '...KFFRRRRRRRRRRRRRRFFK...',
+  '.KKKFOORRDDWWWWDDDRROFKKK.',
+  'KFOOORRRRRRYYYYRRRRRROOOFK',
+  'KFFKKKRRDRRYYYYRRDRRKKKFFK',
+  '.KK..KRRRRRRRRRRRRRRK..KK.',
+  '....KDRRRROOOOOORRRRDK....',
+  '...KDRRRRRRRRRRRRRRRRDK...',
+  '...KDRRRKRRRRRRRRKRRRDK...',
+  '...KDRRK.KDRRRRDK.KRRDK...',
+  '...KYYK..KYYKKYYK..KYYK...',
+  '....KK....KK..KK....KK....',
+  '..........................',
+  '..........................',
+  '..........................',
+  '..........................',
+  '..........................',
+];
+
+// Zone 4 Melee: Độc Nhện (Venomous Purple-Green Marsh Spider)
+const VENOM_SPIDER_0 = [
+  '..................',
+  '..KK..........KK..',
+  '.KDK..KKKKKK..KDK.',
+  '.KDK.KPPPPPPK.KDK.',
+  '..KDKPPGGGGPPKDK..',
+  'KK.KPPPGPPGPPPK.KK',
+  'KDKPPPPPPPPPPPPKDK',
+  '.KDKPPKGGGGKPPKDK.',
+  '..KKPPKPKKPKPPKK..',
+  '..KDKPPLLLLPPKDK..',
+  '.KDK.KPPPPPPK.KDK.',
+  'KDK..KPPGGPPK..KDK',
+  'KK...KKPPPPKK...KK',
+  '....KDK.KK.KDK....',
+  '...KDK......KDK...',
+  '....K........K....',
+  '..................',
+  '..................',
+];
+
+const VENOM_SPIDER_1 = [
+  '..................',
+  '..................',
+  '..KK..KKKKKK..KK..',
+  '.KDK.KPPPPPPK.KDK.',
+  '..KDKPPGGGGPPKDK..',
+  '.KKKPPPGPPGPPPKKK.',
+  'KDKPPPPPPPPPPPPKDK',
+  '.KDKPPKGGGGKPPKDK.',
+  '..KKPPKPKKPKPPKK..',
+  '.KDK.PPLLLLPP.KDK.',
+  'KDK..KPPPPPPK..KDK',
+  '.KK..KPPGGPPK..KK.',
+  '.....KKPPPPKK.....',
+  '...KDK..KK..KDK...',
+  '..KDK........KDK..',
+  '...K..........K...',
+  '..................',
+  '..................',
+];
+
+// Zone 4 Ranged: Hoa Ăn Thịt Phun Độc (Giant Glowing Carnivorous Venom Flower)
+const CARNIVORE_FLOWER_0 = [
+  '.....KKKKKKKK.....',
+  '...KKPPPPPPPPKK...',
+  '..KPPGGGGGGGGPPK..',
+  '.KPPGKWWWWWWKGPPK.',
+  '.KPGKWWKKKKWWKGPK.',
+  '.KPGKWKLLLLKWKGPK.',
+  '.KPPGKWWWWWWKGPPK.',
+  '..KPPGGGGGGGGPPK..',
+  '...KKPPGGGGPPKK...',
+  '.....KKGGGGKK.....',
+  '...KKGGDDDDGGKK...',
+  '..KGGKGGGGGGKGGK..',
+  '...KK.KGGGGK.KK...',
+  '......KDDDDK......',
+  '.....KGGKKGGK.....',
+  '.....KK....KK.....',
+  '..................',
+  '..................',
+];
+
+const CARNIVORE_FLOWER_1 = [
+  '..................',
+  '.....KKKKKKKK.....',
+  '...KKPPPPPPPPKK...',
+  '..KPPGGGGGGGGPPK..',
+  '.KPPGKWWWWWWKGPPK.',
+  '.KPGKWKLLLLKWKGPK.',
+  '.KPGKWWLLLLWWKGPK.',
+  '..KPPGKWWWWKGPPK..',
+  '...KKPPGGGGPPKK...',
+  '....KKGGGGGGKK....',
+  '..KGGKGGGGGGKGGK..',
+  '...KK.KGGGGK.KK...',
+  '......KDDDDK......',
+  '....KGGK..KGGK....',
+  '....KK......KK....',
+  '..................',
+  '..................',
+  '..................',
+];
+
+// Zone 4 Boss: Cửu U Độc Xà Vương · Vạn Độc Yêu Hoàng (26x24 at 3x = 78x72)
+const POISON_SERPENT_0 = [
+  '.........KKKKKKKK.........',
+  '.......KKGGGGGGGGKK.......',
+  '......KGGPPPPPPPPGGK......',
+  '.....KGGPPLLLLLLPPGGK.....',
+  '....KGGPPKYYKKYYKPPGGK....',
+  '....KGGPPKKKKKKKKPPGGK....',
+  '.....KGGPPWKKKKWPPGGK.....',
+  '......KKGGPPWWPPGGKK......',
+  '....KKGGGGPPGGPPGGGGKK....',
+  '...KGGPPPPGGGGGGPPPPGGK...',
+  '..KGGPPGGGGLLLLGGGGPPGGK..',
+  '..KGGPGGDDDDDDDDDDGGPGGK..',
+  '...KGGGDDGGGGGGGGDDGGGK...',
+  '....KKGDDGLLLLLLGDDGKK....',
+  '...KGGPGGDDDDDDDDGGPGGK...',
+  '..KGGPPGGGGLLLLGGGGPPGGK..',
+  '..KGGPGGGGGGGGGGGGGGPGGK..',
+  '...KGGPPGGGGGGGGGGPPGGK...',
+  '....KKGGGPPPPPPPPGGGKK....',
+  '......KKGGGGGGGGGGKK......',
+  '........KKKGGGGKKK........',
+  '...........KKKK...........',
+  '..........................',
+  '..........................',
+];
+
+const POISON_SERPENT_1 = [
+  '..........................',
+  '.........KKKKKKKK.........',
+  '.......KKGGGGGGGGKK.......',
+  '......KGGPPPPPPPPGGK......',
+  '.....KGGPPLLLLLLPPGGK.....',
+  '....KGGPPKYYKKYYKPPGGK....',
+  '....KGGPPKKKKKKKKPPGGK....',
+  '.....KGGPPWKKKKWPPGGK.....',
+  '.....KKGGPPWWWWPPGGKK.....',
+  '...KKGGGGPPGGGGPPGGGGKK...',
+  '..KGGPPPPGGGGGGGGPPPPGGK..',
+  '..KGGPPGGGGLLLLGGGGPPGGK..',
+  '...KGGPGGDDDDDDDDGGPGGK...',
+  '....KGGDDGLLLLLLGDDGGK....',
+  '...KGGPGGDDDDDDDDGGPGGK...',
+  '..KGGPPGGGGLLLLGGGGPPGGK..',
+  '...KGGPPGGGGGGGGGGPPGGK...',
+  '....KKGGGPPPPPPPPGGGKK....',
+  '......KKGGGGGGGGGGKK......',
+  '........KKKGGGGKKK........',
+  '...........KKKK...........',
+  '..........................',
+  '..........................',
+  '..........................',
+];
+
 function createPixelTiles(): {
   tiles: Record<number, HTMLCanvasElement>;
   waterAlt: HTMLCanvasElement;
   cloudWaterAlt: HTMLCanvasElement;
+  lavaAlt: HTMLCanvasElement;
+  poisonWaterAlt: HTMLCanvasElement;
   decals: Record<number, HTMLCanvasElement>;
 } {
   const S = 32;
@@ -1193,7 +1479,259 @@ function createPixelTiles(): {
     tiles[15] = c;
   }
 
-  // Micro-decals (1..6) drawn sparsely on top of tiles to break grid repetition!
+  // 16: Xích Hỏa Hoang Mạc Red-Orange Desert Sand
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#b45329';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#c96434';
+    ctx.fillRect(2, 4, 12, 4);
+    ctx.fillRect(16, 16, 14, 4);
+    ctx.fillRect(4, 24, 10, 3);
+    ctx.fillStyle = '#9a3f1e';
+    ctx.fillRect(14, 10, 10, 2);
+    ctx.fillRect(0, 20, 10, 2);
+    ctx.fillStyle = '#e07a44';
+    ctx.fillRect(4, 5, 6, 2);
+    ctx.fillRect(20, 17, 6, 2);
+    tiles[16] = c;
+  }
+
+  // 17: Volcanic Black Basalt Rock Ground
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#292224';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#3b3033';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillRect(16, 4, 14, 10);
+    ctx.fillRect(3, 17, 15, 13);
+    ctx.fillRect(20, 16, 10, 14);
+    ctx.fillStyle = '#524247';
+    ctx.fillRect(4, 3, 8, 2);
+    ctx.fillRect(18, 5, 10, 2);
+    ctx.fillStyle = '#ea580c';
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(14, 14, 4, 2);
+    ctx.globalAlpha = 1;
+    tiles[17] = c;
+  }
+
+  // 18: Flowing Glowing Lava River (2 animated frames!)
+  const makeLava = (shift: number) => {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#b91c1c';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(0, (3 + shift) % S, S, 7);
+    ctx.fillRect(0, (19 + shift) % S, S, 7);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect((3 + shift) % 24, (5 + shift) % S, 12, 4);
+    ctx.fillRect((15 + shift) % 24, (21 + shift) % S, 10, 4);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect((6 + shift) % 24, (6 + shift) % S, 6, 2);
+    ctx.fillRect((18 + shift) % 24, (22 + shift) % S, 5, 2);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect((8 + shift) % 26, (6 + shift) % S, 2, 2);
+    return c;
+  };
+  tiles[18] = makeLava(0);
+  const lavaAlt = makeLava(7);
+
+  // 19: Ancient Desert Stone Bridge over Lava
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#3f302a';
+    ctx.fillRect(0, 0, S, S);
+    for (let x = 1; x < S; x += 8) {
+      ctx.fillStyle = '#786257';
+      ctx.fillRect(x, 3, 6, S - 6);
+      ctx.fillStyle = '#9c8376';
+      ctx.fillRect(x + 1, 4, 4, 3);
+    }
+    ctx.fillStyle = '#291d19';
+    ctx.fillRect(0, 0, S, 3);
+    ctx.fillRect(0, S - 3, S, 3);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(4, 1, 4, 1);
+    ctx.fillRect(20, S - 2, 4, 1);
+    tiles[19] = c;
+  }
+
+  // 20: Scorched Desert Sandstone Flagstone Road
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#6c3b22';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#9a5e3b';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillRect(16, 2, 14, 12);
+    ctx.fillRect(2, 16, 15, 14);
+    ctx.fillRect(19, 16, 11, 14);
+    ctx.fillStyle = '#bd7b52';
+    ctx.fillRect(3, 3, 10, 2);
+    ctx.fillRect(17, 3, 12, 2);
+    ctx.fillRect(3, 17, 13, 2);
+    tiles[20] = c;
+  }
+
+  // 21: Hỏa Kỳ Lân Volcanic Altar Stone
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#1f1215';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#361d22';
+    ctx.fillRect(1, 1, 14, 14);
+    ctx.fillRect(17, 1, 14, 14);
+    ctx.fillRect(1, 17, 14, 14);
+    ctx.fillRect(17, 17, 14, 14);
+    ctx.fillStyle = '#4f2930';
+    ctx.fillRect(2, 2, 12, 2);
+    ctx.fillRect(18, 18, 12, 2);
+    tiles[21] = c;
+  }
+
+  // 22: Glowing Magma Altar Rune Tile
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(tiles[21], 0, 0);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(4, 14, 24, 4);
+    ctx.fillRect(14, 4, 4, 24);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(12, 12, 8, 8);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(14, 14, 4, 4);
+    tiles[22] = c;
+  }
+
+  // 23: Vạn Độc Đầm Lầy Dark Marsh Mud
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#1e2c24';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#273b2f';
+    ctx.fillRect(2, 5, 10, 4);
+    ctx.fillRect(16, 14, 12, 5);
+    ctx.fillRect(6, 23, 8, 4);
+    ctx.fillStyle = '#15211a';
+    ctx.fillRect(14, 6, 8, 3);
+    ctx.fillRect(22, 24, 6, 3);
+    ctx.fillStyle = '#36553e';
+    ctx.fillRect(4, 6, 4, 2);
+    ctx.fillRect(20, 15, 5, 2);
+    tiles[23] = c;
+  }
+
+  // 24: Bubbling Emerald Poison Water Lake (2 animated frames!)
+  const makePoisonWater = (shift: number) => {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#0e422e';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(0, (4 + shift) % S, S, 6);
+    ctx.fillRect(0, (20 + shift) % S, S, 6);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect((4 + shift) % 24, (6 + shift) % S, 9, 3);
+    ctx.fillRect((16 + shift) % 24, (22 + shift) % S, 8, 3);
+    // Glowing toxic bubbles
+    ctx.fillStyle = '#a3e635';
+    ctx.fillRect((7 + shift) % 25, (6 + shift) % S, 3, 3);
+    ctx.fillRect((20 - shift + 24) % 25, (21 + shift) % S, 4, 3);
+    ctx.fillStyle = '#ecfccb';
+    ctx.fillRect((8 + shift) % 25, (6 + shift) % S, 1, 1);
+    return c;
+  };
+  tiles[24] = makePoisonWater(0);
+  const poisonWaterAlt = makePoisonWater(6);
+
+  // 25: Rotting Marsh Wooden Plank Bridge
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#2b2219';
+    ctx.fillRect(0, 0, S, S);
+    for (let x = 1; x < S; x += 8) {
+      ctx.fillStyle = '#524130';
+      ctx.fillRect(x, 2, 6, S - 4);
+      ctx.fillStyle = '#6b553f';
+      ctx.fillRect(x + 1, 3, 4, 2);
+    }
+    // Mossy green edges on rotting boards
+    ctx.fillStyle = '#22c55e';
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(2, 2, 6, 3);
+    ctx.fillRect(20, S - 5, 7, 3);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#1c1610';
+    ctx.fillRect(0, 0, S, 2);
+    ctx.fillRect(0, S - 2, S, 2);
+    tiles[25] = c;
+  }
+
+  // 26: Mossy Marsh Dirt & Cobble Path
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#253328';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#3c4f41';
+    ctx.fillRect(2, 2, 12, 12);
+    ctx.fillRect(16, 2, 14, 12);
+    ctx.fillRect(2, 16, 15, 14);
+    ctx.fillRect(19, 16, 11, 14);
+    ctx.fillStyle = '#4d6653';
+    ctx.fillRect(3, 3, 10, 2);
+    ctx.fillRect(18, 17, 9, 2);
+    ctx.fillStyle = '#4ade80';
+    ctx.globalAlpha = 0.28;
+    ctx.fillRect(14, 14, 4, 3);
+    ctx.globalAlpha = 1;
+    tiles[26] = c;
+  }
+
+  // 27: Cửu U Độc Đàn Dark Marsh Altar Stone
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#151024';
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#231b38';
+    ctx.fillRect(1, 1, 14, 14);
+    ctx.fillRect(17, 1, 14, 14);
+    ctx.fillRect(1, 17, 14, 14);
+    ctx.fillRect(17, 17, 14, 14);
+    ctx.fillStyle = '#32284d';
+    ctx.fillRect(2, 2, 12, 2);
+    ctx.fillRect(18, 18, 12, 2);
+    tiles[27] = c;
+  }
+
+  // 28: Glowing Poison Altar Rune Tile
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.drawImage(tiles[27], 0, 0);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(4, 14, 24, 4);
+    ctx.fillRect(14, 4, 4, 24);
+    ctx.fillStyle = '#a3e635';
+    ctx.fillRect(12, 12, 8, 8);
+    ctx.fillStyle = '#ecfccb';
+    ctx.fillRect(14, 14, 4, 4);
+    tiles[28] = c;
+  }
+
+  // Micro-decals (1..8) drawn sparsely on top of tiles to break grid repetition!
   const decals: Record<number, HTMLCanvasElement> = {};
   // 1: Pebbles
   {
@@ -1270,8 +1808,34 @@ function createPixelTiles(): {
     ctx.fillRect(21, 7, 5, 1);
     decals[6] = c;
   }
+  // 7: Desert dry crack & volcanic cinder
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(67, 20, 7, 0.55)';
+    ctx.fillRect(6, 8, 2, 8);
+    ctx.fillRect(8, 14, 7, 2);
+    ctx.fillRect(15, 16, 2, 6);
+    ctx.fillStyle = '#fb923c';
+    ctx.globalAlpha = 0.5;
+    ctx.fillRect(22, 10, 3, 2);
+    ctx.globalAlpha = 1;
+    decals[7] = c;
+  }
+  // 8: Marsh moss puddle & toxic spore speck
+  {
+    const c = makeCanvas(S, S);
+    const ctx = c.getContext('2d')!;
+    ctx.fillStyle = 'rgba(22, 101, 52, 0.55)';
+    ctx.fillRect(6, 12, 12, 6);
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.48)';
+    ctx.fillRect(9, 14, 6, 2);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(22, 22, 3, 2);
+    decals[8] = c;
+  }
 
-  return { tiles, waterAlt, cloudWaterAlt, decals };
+  return { tiles, waterAlt, cloudWaterAlt, lavaAlt, poisonWaterAlt, decals };
 }
 
 function createWorldProps(): Record<WorldProp['kind'], HTMLCanvasElement> {
@@ -2429,6 +2993,701 @@ function createWorldProps(): Record<WorldProp['kind'], HTMLCanvasElement> {
     ctx.fillRect(9, 14, 6, 4);
   }
 
+  // 20. Tàng Kinh Các (Towering 3-Story Ancient Wooden Curved-Roof Pagoda, 148x188)
+  const pagodaLibrary3f = makeCanvas(148, 188);
+  {
+    const ctx = pagodaLibrary3f.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.36)';
+    ctx.fillRect(10, 174, 128, 12);
+    // Tiered Stone Base & Stairs
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(12, 162, 124, 16);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(14, 159, 120, 6);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(56, 164, 36, 14);
+    // Floor 1
+    ctx.fillStyle = '#ede0c8';
+    ctx.fillRect(20, 122, 108, 38);
+    for (const px of [20, 52, 92, 122]) {
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(px, 120, 6, 40);
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillRect(px + 1, 122, 2, 36);
+    }
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(58, 128, 32, 32);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(62, 132, 24, 28);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillRect(66, 136, 16, 24);
+    // Eaves 1
+    ctx.fillStyle = '#0f2942';
+    ctx.fillRect(4, 106, 140, 16);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(10, 104, 128, 11);
+    ctx.fillStyle = '#60a5fa';
+    for (let x = 14; x < 132; x += 8) ctx.fillRect(x, 106, 4, 7);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 102, 10, 5);
+    ctx.fillRect(138, 102, 10, 5);
+    // Floor 2
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(28, 76, 92, 28);
+    ctx.fillStyle = '#fde68a';
+    for (const wx of [38, 66, 94]) {
+      ctx.fillStyle = '#451a03';
+      ctx.fillRect(wx, 82, 16, 14);
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(wx + 2, 84, 12, 10);
+    }
+    // Eaves 2
+    ctx.fillStyle = '#0f2942';
+    ctx.fillRect(14, 62, 120, 15);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(20, 60, 108, 10);
+    ctx.fillStyle = '#60a5fa';
+    for (let x = 24; x < 122; x += 8) ctx.fillRect(x, 62, 4, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(10, 58, 10, 4);
+    ctx.fillRect(128, 58, 10, 4);
+    // Floor 3
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(40, 38, 68, 22);
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(54, 42, 40, 13);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(55, 43, 38, 11);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(60, 47, 28, 3);
+    // Top Roof & Golden Pagoda Spire
+    ctx.fillStyle = '#0f2942';
+    ctx.fillRect(26, 22, 96, 16);
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(32, 18, 84, 14);
+    ctx.fillStyle = '#60a5fa';
+    for (let x = 36; x < 110; x += 8) ctx.fillRect(x, 20, 4, 8);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(22, 18, 8, 4);
+    ctx.fillRect(118, 18, 8, 4);
+    ctx.fillRect(36, 15, 76, 3);
+    ctx.fillRect(71, 2, 6, 14);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(72, 0, 4, 5);
+  }
+
+  // 21. Lò Đan Bằng Đồng Lớn (Giant Bronze Alchemy Cauldron, 56x54)
+  const alchemyCauldron = makeCanvas(56, 54);
+  {
+    const ctx = alchemyCauldron.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(28, 47, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 3 Bronze tripod legs
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(11, 35, 6, 12);
+    ctx.fillRect(25, 36, 6, 12);
+    ctx.fillRect(39, 35, 6, 12);
+    // Round bronze cauldron belly
+    ctx.fillStyle = '#92400e';
+    ctx.beginPath();
+    ctx.ellipse(28, 28, 20, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#b45309';
+    ctx.beginPath();
+    ctx.ellipse(28, 26, 18, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Decorative bronze handles & jade runes
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(4, 18, 6, 10);
+    ctx.fillRect(46, 18, 6, 10);
+    ctx.fillStyle = '#2dd4bf';
+    ctx.fillRect(17, 25, 4, 6);
+    ctx.fillRect(26, 25, 4, 6);
+    ctx.fillRect(35, 25, 4, 6);
+    // Cauldron rim + glowing jade-gold elixir broth inside
+    ctx.fillStyle = '#d97706';
+    ctx.beginPath();
+    ctx.ellipse(28, 17, 17, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0d9488';
+    ctx.beginPath();
+    ctx.ellipse(28, 17, 13, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#5eead4';
+    ctx.beginPath();
+    ctx.ellipse(28, 16.5, 9, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(26, 15, 4, 2);
+  }
+
+  // 22. Luyện Khí Đường (Crimson-Roof Sect Forge Hall, 148x124)
+  const forgeHall = makePavilion('#450a0a', '#991b1b', '#f97316', '#facc15');
+  {
+    const fctx = forgeHall.getContext('2d')!;
+    // Add anvil & glowing ember vents on front facade
+    fctx.fillStyle = '#1e293b';
+    fctx.fillRect(30, 96, 16, 8);
+    fctx.fillStyle = '#64748b';
+    fctx.fillRect(28, 93, 20, 4);
+    fctx.fillStyle = '#f97316';
+    fctx.fillRect(62, 74, 20, 22);
+    fctx.fillStyle = '#fde047';
+    fctx.fillRect(66, 78, 12, 16);
+  }
+
+  // 23. Lò Rèn Dung Nham Đỏ Rực (Glowing Red Lava Forge Furnace, 56x58)
+  const forgeFurnace = makeCanvas(56, 58);
+  {
+    const ctx = forgeFurnace.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.36)';
+    ctx.beginPath();
+    ctx.ellipse(28, 51, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dark stone chimney & furnace kiln
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(10, 22, 36, 29);
+    ctx.fillRect(18, 6, 20, 18);
+    ctx.fillStyle = '#374151';
+    ctx.fillRect(12, 24, 32, 24);
+    ctx.fillRect(20, 8, 16, 14);
+    // Glowing crimson lava opening
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(17, 30, 22, 18);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(19, 32, 18, 15);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(21, 35, 14, 12);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(24, 39, 8, 8);
+    // Red-hot glowing grate bars
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(22, 32, 2, 15);
+    ctx.fillRect(32, 32, 2, 15);
+    // Top rim glow
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(20, 6, 16, 3);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(24, 5, 8, 2);
+  }
+
+  // 24. Giá Cắm Thần Binh (Divine Weapon Rack, 48x44)
+  const weaponRack = makeCanvas(48, 44);
+  {
+    const ctx = weaponRack.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(6, 37, 36, 5);
+    // Wooden stand
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(8, 12, 4, 27);
+    ctx.fillRect(36, 12, 4, 27);
+    ctx.fillRect(6, 16, 36, 4);
+    ctx.fillRect(6, 32, 36, 4);
+    // 3 Glowing Spirit Weapons (Jade Sword, Flame Saber, Thunder Halberd)
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(15, 4, 3, 28);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(13, 24, 7, 2);
+    ctx.fillStyle = '#fb923c';
+    ctx.fillRect(23, 5, 4, 27);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(22, 24, 6, 2);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(31, 3, 3, 29);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(29, 7, 7, 3);
+  }
+
+  // 25. Vạn Bảo Lâu · Sạp Hàng Phường Thị (Market Stall with Fabric Canopy & Lanterns, 84x72)
+  const marketStall = makeCanvas(84, 72);
+  {
+    const ctx = marketStall.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.fillRect(8, 62, 68, 8);
+    // Wooden Counter & Goods (jade bottles, scrolls, spirit stones)
+    ctx.fillStyle = '#5c3a21';
+    ctx.fillRect(10, 44, 64, 20);
+    ctx.fillStyle = '#8b5a2b';
+    ctx.fillRect(12, 42, 60, 6);
+    // Colorful cultivation wares on counter
+    ctx.fillStyle = '#2dd4bf';
+    ctx.fillRect(18, 37, 6, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(28, 38, 8, 5);
+    ctx.fillStyle = '#c084fc';
+    ctx.fillRect(42, 37, 6, 6);
+    ctx.fillStyle = '#f87171';
+    ctx.fillRect(54, 38, 10, 5);
+    // 4 Corner Posts
+    ctx.fillStyle = '#451a03';
+    ctx.fillRect(10, 22, 4, 42);
+    ctx.fillRect(70, 22, 4, 42);
+    // Striped Crimson & Gold Fabric Awning
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(6, 10, 72, 16);
+    ctx.fillStyle = '#dc2626';
+    for (let x = 8; x < 74; x += 12) {
+      ctx.fillRect(x, 12, 6, 13);
+    }
+    ctx.fillStyle = '#f59e0b';
+    for (let x = 14; x < 74; x += 12) {
+      ctx.fillRect(x, 12, 6, 13);
+    }
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(6, 24, 72, 2);
+    // Hanging glowing market lanterns
+    for (const lx of [16, 62]) {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(lx, 26, 6, 8);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(lx + 1, 28, 4, 4);
+    }
+  }
+
+  // 26. Thạch Bi Thí Luyện (Glowing Ancient DPS Test Stele, 48x78)
+  const dpsStele = makeCanvas(48, 78);
+  {
+    const ctx = dpsStele.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(24, 71, 20, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Carved Tortoise/Lotus Stone Base
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(6, 60, 36, 12);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(9, 56, 30, 6);
+    // Tall Ancient Monolith Tablet
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(11, 10, 26, 48);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(13, 12, 22, 44);
+    ctx.fillStyle = '#64748b';
+    ctx.fillRect(14, 12, 4, 44);
+    // Rounded Cap with Golden Trim
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(14, 6, 20, 6);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(13, 10, 22, 2);
+    ctx.fillRect(13, 55, 22, 2);
+    // Glowing Vertical Golden/Jade Runes (combat target mark!)
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(21, 16, 6, 4);
+    ctx.fillRect(22, 22, 4, 10);
+    ctx.fillRect(19, 25, 10, 3);
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(22, 35, 4, 14);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(23, 17, 2, 2);
+    ctx.fillRect(23, 38, 2, 8);
+  }
+
+  // 27. Kiếm Trủng (Cluster of 5 Rusted Ancient Swords radiating Sword Qi, 56x56)
+  const swordTombCluster = makeCanvas(56, 56);
+  {
+    const ctx = swordTombCluster.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(28, 48, 24, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const drawMiniSword = (cx: number, cy: number, h: number, tilt: number, bladeCol: string) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-3, -h, 6, h);
+      ctx.fillStyle = bladeCol;
+      ctx.fillRect(-2, -h + 1, 3, h - 2);
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(-7, -h + 7, 14, 3);
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-2, -h - 6, 4, 7);
+      ctx.restore();
+    };
+    drawMiniSword(12, 46, 28, -0.25, '#94a3b8');
+    drawMiniSword(44, 46, 26, 0.28, '#94a3b8');
+    drawMiniSword(20, 48, 34, -0.1, '#cbd5e1');
+    drawMiniSword(36, 48, 32, 0.14, '#cbd5e1');
+    drawMiniSword(28, 49, 40, 0.02, '#5eead4');
+  }
+
+  // 28. Cửa Hang Động Phủ (Glowing Cliff Immortal Cave Abode, 116x88)
+  const caveAbode = makeCanvas(116, 88);
+  {
+    const ctx = caveAbode.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(8, 76, 100, 10);
+    // Craggy Mountain Cliff Face
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(6, 26, 104, 54);
+    ctx.fillRect(14, 12, 88, 20);
+    ctx.fillRect(26, 4, 64, 12);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(12, 28, 92, 48);
+    ctx.fillRect(20, 14, 76, 18);
+    // Mossy stone overhang
+    ctx.fillStyle = '#166534';
+    ctx.fillRect(18, 12, 80, 6);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(24, 14, 68, 3);
+    // Glowing Spirit Cave Archway
+    ctx.fillStyle = '#090d16';
+    ctx.beginPath();
+    ctx.arc(58, 56, 22, Math.PI, 0);
+    ctx.lineTo(80, 78);
+    ctx.lineTo(36, 78);
+    ctx.closePath();
+    ctx.fill();
+    // Luminous jade-gold inner cave aura
+    ctx.fillStyle = '#0f766e';
+    ctx.beginPath();
+    ctx.arc(58, 58, 16, Math.PI, 0);
+    ctx.lineTo(74, 78);
+    ctx.lineTo(42, 78);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#5eead4';
+    ctx.beginPath();
+    ctx.arc(58, 62, 10, Math.PI, 0);
+    ctx.lineTo(68, 78);
+    ctx.lineTo(48, 78);
+    ctx.closePath();
+    ctx.fill();
+    // Stone Plaque "Động Phủ" above entrance
+    ctx.fillStyle = '#1c1917';
+    ctx.fillRect(42, 24, 32, 10);
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(43, 25, 30, 8);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(48, 28, 20, 2);
+  }
+
+  // 29. Hỏa Thần Điện (Zone 3 Red-Gold Desert Temple, 168x136)
+  const fireTemple = makeCanvas(168, 136);
+  {
+    const ctx = fireTemple.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillRect(10, 122, 148, 12);
+    // Dark Obsidian Foundation & Lava Steps
+    ctx.fillStyle = '#291d19';
+    ctx.fillRect(12, 106, 144, 18);
+    ctx.fillStyle = '#785a4c';
+    ctx.fillRect(16, 102, 136, 7);
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(64, 108, 40, 14);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(68, 111, 32, 2);
+    ctx.fillRect(68, 116, 32, 2);
+    // Sandstone & Crimson Walls
+    ctx.fillStyle = '#522018';
+    ctx.fillRect(20, 58, 128, 46);
+    ctx.fillStyle = '#7c2d12';
+    ctx.fillRect(24, 62, 120, 38);
+    // Fiery Inner Sanctuary Arch
+    ctx.fillStyle = '#1c0b08';
+    ctx.fillRect(64, 64, 40, 40);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(68, 68, 32, 36);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(74, 74, 20, 30);
+    // Golden Dragon Pillars
+    for (const px of [18, 54, 108, 144]) {
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(px, 56, 6, 48);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(px + 1, 58, 2, 44);
+    }
+    // Lower Curved Red-Gold Temple Roof
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(6, 40, 156, 18);
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(10, 38, 148, 12);
+    ctx.fillStyle = '#f59e0b';
+    for (let x = 14; x < 152; x += 8) ctx.fillRect(x, 40, 4, 8);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(2, 36, 10, 5);
+    ctx.fillRect(156, 36, 10, 5);
+    // Upper Roof & Flame Orb Finial
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(26, 14, 116, 16);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(32, 12, 104, 12);
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(22, 10, 8, 4);
+    ctx.fillRect(138, 10, 8, 4);
+    ctx.fillRect(36, 9, 96, 3);
+    ctx.fillStyle = '#fb923c';
+    ctx.fillRect(78, 2, 12, 8);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(81, 3, 6, 5);
+  }
+
+  // 30. Cột Lửa Bập Bùng (Blazing Brazier Fire Pillar, 36x72)
+  const firePillar = makeCanvas(36, 72);
+  {
+    const ctx = firePillar.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(18, 65, 14, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#292224';
+    ctx.fillRect(5, 54, 26, 11);
+    ctx.fillRect(9, 24, 18, 32);
+    ctx.fillStyle = '#524247';
+    ctx.fillRect(11, 26, 6, 28);
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(6, 20, 24, 6);
+    // Blazing flame crown on top
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(10, 8, 16, 13);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(12, 4, 12, 15);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(14, 7, 8, 10);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(16, 10, 4, 5);
+  }
+
+  // 31. Tàn Tích Cổ Thành Nửa Chìm Trong Cát (Half-Buried Desert Ruin, 76x54)
+  const desertRuin = makeCanvas(76, 54);
+  {
+    const ctx = desertRuin.getContext('2d')!;
+    ctx.fillStyle = 'rgba(67, 20, 7, 0.30)';
+    ctx.fillRect(6, 44, 64, 8);
+    // Weathered broken stone wall & tilted archway
+    ctx.fillStyle = '#785038';
+    ctx.fillRect(8, 22, 20, 24);
+    ctx.fillRect(46, 14, 22, 32);
+    ctx.fillRect(24, 18, 26, 8);
+    ctx.fillStyle = '#a37152';
+    ctx.fillRect(10, 24, 14, 16);
+    ctx.fillRect(48, 16, 16, 22);
+    ctx.fillRect(26, 19, 22, 5);
+    // Drifted orange desert sand mound burying the base
+    ctx.fillStyle = '#c96434';
+    ctx.fillRect(4, 38, 68, 10);
+    ctx.fillStyle = '#e07a44';
+    ctx.fillRect(12, 40, 44, 5);
+  }
+
+  // 32. Xương Rồng Linh Khí (Qi-Infused Glowing Desert Cactus, 36x52)
+  const qiCactus = makeCanvas(36, 52);
+  {
+    const ctx = qiCactus.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(18, 46, 12, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#14532d';
+    ctx.fillRect(14, 10, 8, 36);
+    ctx.fillRect(6, 20, 8, 5);
+    ctx.fillRect(6, 14, 5, 10);
+    ctx.fillRect(22, 24, 8, 5);
+    ctx.fillRect(25, 16, 5, 12);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(16, 12, 4, 32);
+    ctx.fillRect(7, 15, 2, 8);
+    ctx.fillRect(26, 17, 2, 10);
+    // Glowing golden Qi flower bloom on top
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(15, 6, 6, 4);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(16, 7, 4, 2);
+  }
+
+  // 33. Cây Khô Cháy Xém (Scorched Dead Desert Tree with Ember Glow, 52x68)
+  const scorchedTree = makeCanvas(52, 68);
+  {
+    const ctx = scorchedTree.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(26, 61, 18, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#271c19';
+    ctx.fillRect(22, 26, 8, 34);
+    ctx.fillRect(10, 18, 14, 5);
+    ctx.fillRect(8, 10, 5, 10);
+    ctx.fillRect(28, 22, 14, 5);
+    ctx.fillRect(38, 12, 5, 12);
+    ctx.fillRect(20, 8, 5, 18);
+    ctx.fillStyle = '#44322d';
+    ctx.fillRect(24, 28, 3, 30);
+    // Smoldering glowing ember tips
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(9, 9, 3, 3);
+    ctx.fillRect(39, 11, 3, 3);
+    ctx.fillRect(21, 7, 3, 3);
+  }
+
+  // 34. Vạn Độc Môn · Nhà Sàn Đầm Lầy (Zone 4 Venom Sect Stilt Hall, 168x136)
+  const venomHall = makeCanvas(168, 136);
+  {
+    const ctx = venomHall.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.fillRect(10, 122, 148, 12);
+    // Wooden Stilt Foundation over marsh mud
+    ctx.fillStyle = '#291f17';
+    for (const sx of [18, 46, 114, 142]) {
+      ctx.fillRect(sx, 102, 8, 24);
+    }
+    ctx.fillStyle = '#4a3828';
+    ctx.fillRect(12, 98, 144, 10);
+    ctx.fillStyle = '#6b523b';
+    ctx.fillRect(62, 104, 44, 18);
+    // Dark Purple-Timber Hall Walls
+    ctx.fillStyle = '#1f1630';
+    ctx.fillRect(20, 56, 128, 44);
+    ctx.fillStyle = '#2e2147';
+    ctx.fillRect(24, 60, 120, 36);
+    // Eerie Glowing Emerald Entryway & Lattice Windows
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(64, 62, 40, 38);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(68, 66, 32, 34);
+    ctx.fillStyle = '#a3e635';
+    ctx.fillRect(74, 72, 20, 28);
+    for (const wx of [30, 114]) {
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(wx, 68, 22, 16);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(wx + 2, 70, 18, 12);
+    }
+    // Lower Curved Deep Violet-Green Roof
+    ctx.fillStyle = '#1a0f2e';
+    ctx.fillRect(6, 40, 156, 18);
+    ctx.fillStyle = '#4c1d95';
+    ctx.fillRect(10, 38, 148, 12);
+    ctx.fillStyle = '#22c55e';
+    for (let x = 14; x < 152; x += 8) ctx.fillRect(x, 40, 4, 8);
+    ctx.fillStyle = '#a3e635';
+    ctx.fillRect(2, 36, 10, 5);
+    ctx.fillRect(156, 36, 10, 5);
+    // Upper Curved Pagoda Roof
+    ctx.fillStyle = '#1a0f2e';
+    ctx.fillRect(28, 14, 112, 16);
+    ctx.fillStyle = '#5b21b6';
+    ctx.fillRect(34, 12, 100, 12);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(24, 10, 8, 4);
+    ctx.fillRect(136, 10, 8, 4);
+    ctx.fillRect(80, 2, 8, 10);
+    // Hanging Eerie Green Lanterns
+    for (const lx of [42, 118]) {
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(lx, 58, 8, 10);
+      ctx.fillStyle = '#bef264';
+      ctx.fillRect(lx + 2, 60, 4, 6);
+    }
+  }
+
+  // 35. Nấm Khổng Lồ Phát Sáng (Giant Glowing Purple-Green Marsh Mushroom, 48x54)
+  const glowingMushroom = makeCanvas(48, 54);
+  {
+    const ctx = glowingMushroom.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(24, 47, 17, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Thick pale-green mushroom stalk
+    ctx.fillStyle = '#a7f3d0';
+    ctx.fillRect(19, 26, 10, 20);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillRect(25, 26, 4, 20);
+    // Giant glowing purple cap with neon-green spots
+    ctx.fillStyle = '#4c1d95';
+    ctx.beginPath();
+    ctx.ellipse(24, 22, 20, 13, 0, Math.PI, 0);
+    ctx.lineTo(44, 26);
+    ctx.lineTo(4, 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#7e22ce';
+    ctx.beginPath();
+    ctx.ellipse(24, 21, 17, 10, 0, Math.PI, 0);
+    ctx.fill();
+    // Glowing spore spots
+    ctx.fillStyle = '#a3e635';
+    ctx.fillRect(12, 18, 4, 4);
+    ctx.fillRect(22, 13, 5, 4);
+    ctx.fillRect(32, 18, 4, 4);
+    ctx.fillStyle = '#ecfccb';
+    ctx.fillRect(23, 14, 2, 2);
+  }
+
+  // 36. Cây Liễu Rủ Đầm Lầy (Marsh Weeping Willow, 68x78)
+  const weepingWillow = makeCanvas(68, 78);
+  {
+    const ctx = weepingWillow.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.30)';
+    ctx.beginPath();
+    ctx.ellipse(34, 71, 24, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2d231a';
+    ctx.fillRect(29, 34, 10, 36);
+    ctx.fillStyle = '#4a3a2a';
+    ctx.fillRect(31, 36, 4, 32);
+    // Drooping willow canopy & long hanging emerald vines
+    ctx.fillStyle = '#14532d';
+    ctx.beginPath();
+    ctx.ellipse(34, 24, 26, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#166534';
+    ctx.beginPath();
+    ctx.ellipse(34, 20, 22, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    for (let x = 12; x <= 54; x += 6) {
+      const len = 24 + ((x * 7) % 14);
+      ctx.fillStyle = '#15803d';
+      ctx.fillRect(x, 26, 3, len);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(x, 28, 1, len - 4);
+    }
+  }
+
+  // 37. Rễ Cây Chằng Chịt (Tangled Marsh Roots, 48x34)
+  const marshRoots = makeCanvas(48, 34);
+  {
+    const ctx = marshRoots.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(24, 27, 20, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#362619';
+    ctx.fillRect(6, 16, 36, 8);
+    ctx.fillRect(14, 8, 18, 12);
+    ctx.fillRect(4, 22, 12, 5);
+    ctx.fillRect(32, 22, 12, 5);
+    ctx.fillStyle = '#573e29';
+    ctx.fillRect(16, 10, 12, 6);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(12, 14, 8, 3);
+    ctx.fillRect(28, 16, 6, 3);
+  }
+
+  // 38. Đèn Lồng Xanh Ma Mị (Eerie Green Venom Lantern, 24x44)
+  const greenLantern = makeCanvas(24, 44);
+  {
+    const ctx = greenLantern.getContext('2d')!;
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(12, 40, 9, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#2e2147';
+    ctx.fillRect(6, 34, 12, 6);
+    ctx.fillRect(9, 20, 6, 15);
+    ctx.fillStyle = '#4c1d95';
+    ctx.fillRect(4, 8, 16, 4);
+    ctx.fillRect(7, 5, 10, 3);
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(7, 12, 10, 8);
+    ctx.fillStyle = '#bef264';
+    ctx.fillRect(9, 14, 6, 4);
+  }
+
   return {
     bamboo_cluster: bamboo,
     spirit_pine: pine,
@@ -2444,6 +3703,15 @@ function createWorldProps(): Record<WorldProp['kind'], HTMLCanvasElement> {
     grand_hall: grandHall,
     pavilion_alchemy: pavilionAlchemy,
     pavilion_library: pavilionLibrary,
+    pagoda_library_3f: pagodaLibrary3f,
+    alchemy_cauldron: alchemyCauldron,
+    forge_hall: forgeHall,
+    forge_furnace: forgeFurnace,
+    weapon_rack: weaponRack,
+    market_stall: marketStall,
+    dps_stele: dpsStele,
+    sword_tomb_cluster: swordTombCluster,
+    cave_abode: caveAbode,
     cottage_a: cottageA,
     cottage_b: cottageB,
     lakeside_pavilion: lakesidePavilion,
@@ -2461,6 +3729,16 @@ function createWorldProps(): Record<WorldProp['kind'], HTMLCanvasElement> {
     snow_pine: snowPine,
     ice_pillar: icePillar,
     frost_lantern: frostLantern,
+    fire_temple: fireTemple,
+    fire_pillar: firePillar,
+    desert_ruin: desertRuin,
+    qi_cactus: qiCactus,
+    scorched_tree: scorchedTree,
+    venom_hall: venomHall,
+    glowing_mushroom: glowingMushroom,
+    weeping_willow: weepingWillow,
+    marsh_roots: marshRoots,
+    green_lantern: greenLantern,
   };
 }
 
@@ -2503,7 +3781,7 @@ let cachedBank: TopDownSpriteBank | null = null;
 export function getTopDownSpriteBank(): TopDownSpriteBank {
   if (cachedBank) return cachedBank;
 
-  const { tiles, waterAlt, cloudWaterAlt, decals } = createPixelTiles();
+  const { tiles, waterAlt, cloudWaterAlt, lavaAlt, poisonWaterAlt, decals } = createPixelTiles();
   const props = createWorldProps();
   const { flyingSword, giantSword } = createSwordSprites();
 
@@ -2624,12 +3902,38 @@ export function getTopDownSpriteBank(): TopDownSpriteBank {
       bakeGrid(ICE_PHOENIX_0, { K: '#0c1a2e', B: '#0284c7', C: '#7dd3fc', W: '#f0f9ff', G: '#fde047' }, 3),
       bakeGrid(ICE_PHOENIX_1, { K: '#0c1a2e', B: '#0284c7', C: '#7dd3fc', W: '#f0f9ff', G: '#fde047' }, 3),
     ],
+    fire_lion: [
+      bakeGrid(FIRE_LION_0, { K: '#1c0a06', F: '#ea580c', O: '#f97316', Y: '#fde047', W: '#fff7ed', R: '#dc2626' }),
+      bakeGrid(FIRE_LION_1, { K: '#1c0a06', F: '#ea580c', O: '#f97316', Y: '#fde047', W: '#fff7ed', R: '#dc2626' }),
+    ],
+    lava_mage: [
+      bakeGrid(LAVA_MAGE_0, { K: '#180807', R: '#dc2626', D: '#7f1d1d', O: '#f97316', Y: '#fde047', W: '#fffbeb', F: '#fb923c' }),
+      bakeGrid(LAVA_MAGE_1, { K: '#180807', R: '#dc2626', D: '#7f1d1d', O: '#f97316', Y: '#fde047', W: '#fffbeb', F: '#fb923c' }),
+    ],
+    fire_qilin_boss: [
+      bakeGrid(FIRE_QILIN_0, { K: '#140605', R: '#dc2626', D: '#7f1d1d', F: '#f97316', O: '#fb923c', Y: '#fde047', W: '#fffbeb' }, 3),
+      bakeGrid(FIRE_QILIN_1, { K: '#140605', R: '#dc2626', D: '#7f1d1d', F: '#f97316', O: '#fb923c', Y: '#fde047', W: '#fffbeb' }, 3),
+    ],
+    venom_spider: [
+      bakeGrid(VENOM_SPIDER_0, { K: '#0b0814', D: '#3b0764', P: '#7e22ce', G: '#22c55e', L: '#a3e635' }),
+      bakeGrid(VENOM_SPIDER_1, { K: '#0b0814', D: '#3b0764', P: '#7e22ce', G: '#22c55e', L: '#a3e635' }),
+    ],
+    carnivore_flower: [
+      bakeGrid(CARNIVORE_FLOWER_0, { K: '#0a140d', P: '#9333ea', G: '#16a34a', D: '#14532d', W: '#fefce8', L: '#a3e635' }),
+      bakeGrid(CARNIVORE_FLOWER_1, { K: '#0a140d', P: '#9333ea', G: '#16a34a', D: '#14532d', W: '#fefce8', L: '#a3e635' }),
+    ],
+    poison_serpent_boss: [
+      bakeGrid(POISON_SERPENT_0, { K: '#070f0a', G: '#16a34a', D: '#14532d', P: '#7e22ce', L: '#a3e635', Y: '#fde047', W: '#f7fee7' }, 3),
+      bakeGrid(POISON_SERPENT_1, { K: '#070f0a', G: '#16a34a', D: '#14532d', P: '#7e22ce', L: '#a3e635', Y: '#fde047', W: '#f7fee7' }, 3),
+    ],
   };
 
   cachedBank = {
     tiles,
     waterAlt,
     cloudWaterAlt,
+    lavaAlt,
+    poisonWaterAlt,
     decals,
     props,
     cultivators,

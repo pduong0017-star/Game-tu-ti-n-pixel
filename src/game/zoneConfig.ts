@@ -1,5 +1,6 @@
 import type {
   AmbientParticleTheme,
+  BossEnemyKind,
   EnemyKind,
   PlayableZoneId,
   RegionId,
@@ -8,9 +9,14 @@ import type {
   ZoneId,
 } from './types';
 
+export const STANDARD_MAP_WIDTH = 6000;
+export const STANDARD_MAP_HEIGHT = 4500;
+export const STANDARD_MAP_COLS = 188; // 188 * 32 = 6016 (>= 6000)
+export const STANDARD_MAP_ROWS = 141; // 141 * 32 = 4512 (>= 4500)
+
 export interface MonsterSpawnPoint {
   id: string;
-  kind: Exclude<EnemyKind, 'world_boss' | 'ice_phoenix_boss'>;
+  kind: Exclude<EnemyKind, BossEnemyKind>;
   name: string;
   x: number;
   y: number;
@@ -61,9 +67,12 @@ export interface PlayableZoneConfig {
   playerSpawnAtTown: Vec2;
   playerSpawnAtDock: Vec2;
   safeCenter: Vec2;
+  plazaFormationCenter?: Vec2;
+  plazaFormationRadius?: number;
+  dpsStelePosition?: Vec2;
   farmCenter: Vec2;
   bossAltarCenter: Vec2;
-  bossKind: 'world_boss' | 'ice_phoenix_boss';
+  bossKind: BossEnemyKind;
   bossName: string;
   bossTitle: string;
   bossAltarColor: string;
@@ -87,7 +96,7 @@ export const LOWER_REALM_ZONES: WorldMapZoneNode[] = [
     realmTier: 'Luyện Khí – Trúc Cơ',
     requirementText: 'Đã mở · Khu khởi đầu',
     description:
-      'Trung tâm tu đạo phồn hoa với Thanh Vân Trấn, Tàng Kinh Các, Linh Dược Tiên Các, Rừng Trúc Yêu Thú và Cổ Kiếm Đàn.',
+      'Tông môn phồn hoa với Tứ Đại Các (Luyện Đan, Luyện Khí, Tàng Kinh, Vạn Bảo Lâu), Tụ Linh Trận Quảng Trường, Thạch Bi Thí Luyện, Kiếm Trủng và Cổ Kiếm Đàn.',
     bossName: 'Huyết Ma Long · Yêu Vương',
     unlocked: true,
     playable: true,
@@ -103,7 +112,7 @@ export const LOWER_REALM_ZONES: WorldMapZoneNode[] = [
     realmTier: 'Trúc Cơ – Kim Đan',
     requirementText: 'Đã mở · Bay Linh Chu ngay',
     description:
-      'Thung lũng tuyết trắng vĩnh cửu ngập tràn tinh thể linh băng, nơi đàn Băng Lang tuần tra và Thần Điểu Băng Phượng ngự trị.',
+      'Thung lũng tuyết trắng 6000×4500 ngập tràn tinh thể linh băng, Hàn Băng Điện, Động Phủ cổ và Thần Điểu Băng Phượng ngự trị.',
     bossName: 'Băng Phượng · Tuyết Vực Thần Điểu',
     unlocked: true,
     playable: true,
@@ -117,12 +126,12 @@ export const LOWER_REALM_ZONES: WorldMapZoneNode[] = [
     order: 3,
     name: 'Xích Hỏa Hoang Mạc',
     realmTier: 'Kim Đan',
-    requirementText: 'Khóa · Yêu cầu Kim Đan',
+    requirementText: 'Đã mở · Bay Linh Chu ngay',
     description:
-      'Biển cát dung nham rực lửa ẩn giấu cổ địa hỏa mạch và Diễm Ma Thượng Cổ.',
-    bossName: 'Phần Thiên Viêm Long',
-    unlocked: false,
-    playable: false,
+      'Biển cát đỏ cam rực lửa, sông dung nham chảy sáng rực, Hỏa Thần Điện uy nghi, tàn tích cổ thành và Boss Hỏa Kỳ Lân phun mưa lửa.',
+    bossName: 'Hỏa Kỳ Lân · Viêm Đế Thần Thú',
+    unlocked: true,
+    playable: true,
     mapX: 45,
     mapY: 68,
     accentColor: '#f97316',
@@ -133,15 +142,15 @@ export const LOWER_REALM_ZONES: WorldMapZoneNode[] = [
     order: 4,
     name: 'Vạn Độc Đầm Lầy',
     realmTier: 'Nguyên Anh',
-    requirementText: 'Khóa · Yêu cầu Nguyên Anh',
+    requirementText: 'Đã mở · Bay Linh Chu ngay',
     description:
-      'Đầm lầy chướng khí tím mịt mùng, nơi độc thảo ngàn năm và Cửu Đầu Độc Giao ẩn mình.',
-    bossName: 'Cửu U Độc Giao',
-    unlocked: false,
-    playable: false,
+      'Đầm lầy chướng khí xanh lục mịt mùng, hồ độc sủi bọt, Vạn Độc Môn đèn lồng ma mị, nấm phát sáng khổng lồ và Cửu U Độc Xà Vương.',
+    bossName: 'Cửu U Độc Xà Vương · Độc Tôn',
+    unlocked: true,
+    playable: true,
     mapX: 59,
     mapY: 43,
-    accentColor: '#a855f7',
+    accentColor: '#22c55e',
     connections: ['xich_hoa_hoang_mac', 'loi_minh_son_mach', 'u_minh_co_thanh'],
   },
   {
@@ -243,27 +252,30 @@ export const IMMORTAL_ISLANDS: ImmortalIslandNode[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// ZONE 1: THANH VÂN CHÂU (Expanded 4800 x 3616 px — 150 x 113 tiles!)
+// ZONE 1: THANH VÂN CHÂU (6000 x 4500 px — Bustling Tứ Đại Các Sect Town!)
 // ---------------------------------------------------------------------------
 export const THANH_VAN_CONFIG: PlayableZoneConfig = {
   id: 'thanh_van_chau',
   name: 'Thanh Vân Châu',
   shortName: 'Thanh Vân Châu',
-  subtitle: 'Thanh Vân Trấn · Bến Linh Chu · Rừng Trúc · Cổ Kiếm Đàn',
+  subtitle: 'Thanh Vân Trấn · Tứ Đại Các · Kiếm Trủng · Rừng Trúc · Cổ Kiếm Đàn',
   realmTier: 'Luyện Khí – Trúc Cơ',
-  cols: 150,
-  rows: 113,
-  width: 150 * 32, // 4800
-  height: 113 * 32, // 3616
+  cols: STANDARD_MAP_COLS,
+  rows: STANDARD_MAP_ROWS,
+  width: STANDARD_MAP_WIDTH,
+  height: STANDARD_MAP_HEIGHT,
   bgColor: '#1b3528',
   minimapBg: '#1e4632',
-  dockPosition: { x: 560, y: 2048 },
-  dockShipPosition: { x: 384, y: 2048 },
-  playerSpawnAtTown: { x: 2160, y: 2108 },
-  playerSpawnAtDock: { x: 608, y: 2048 },
-  safeCenter: { x: 2160, y: 2048 },
-  farmCenter: { x: 3740, y: 2080 },
-  bossAltarCenter: { x: 2160, y: 672 },
+  dockPosition: { x: 640, y: 2560 },
+  dockShipPosition: { x: 448, y: 2560 },
+  playerSpawnAtTown: { x: 2720, y: 2610 },
+  playerSpawnAtDock: { x: 688, y: 2560 },
+  safeCenter: { x: 2720, y: 2560 },
+  plazaFormationCenter: { x: 2720, y: 2560 },
+  plazaFormationRadius: 132,
+  dpsStelePosition: { x: 2896, y: 2560 },
+  farmCenter: { x: 4540, y: 2560 },
+  bossAltarCenter: { x: 2720, y: 780 },
   bossKind: 'world_boss',
   bossName: 'Huyết Ma Long · Yêu Vương',
   bossTitle: 'Thái Cổ Yêu Vương · Cổ Kiếm Đàn',
@@ -275,64 +287,68 @@ export const THANH_VAN_CONFIG: PlayableZoneConfig = {
       name: 'Chưởng Môn Truyền Công',
       title: 'Đại Điện Tông Môn · Đổi Phái',
       role: 'sect_master',
-      x: 2160,
-      y: 1924,
+      x: 2720,
+      y: 2334,
       greeting:
-        'Tam Đại Tông Môn đồng nguyên nhất khí! Đạo hữu có thể tự do chuyển đổi giữa Kiếm Tu, Lôi Tu và Đao Tu miễn phí bất cứ lúc nào để lĩnh ngộ tuyệt học!',
+        'Tam Đại Tông Môn đồng nguyên nhất khí! Hãy thử chiêu trên Thạch Bi Thí Luyện phía Đông quảng trường hoặc tự do đổi giữa Kiếm Tu, Lôi Tu, Đao Tu miễn phí!',
     },
     {
       id: 'npc_elder',
       name: 'Trưởng Lão Thanh Vân',
-      title: 'Tàng Kinh Các · Nhiệm Vụ',
+      title: 'Tàng Kinh Các 3 Tầng · Nhiệm Vụ',
       role: 'elder',
-      x: 1955,
-      y: 2046,
+      x: 2496,
+      y: 2444,
       greeting:
-        'Đạo hữu hữu duyên! Rừng Trúc phía Đông yêu khí cuồn cuộn, Cổ Kiếm Đàn phía Bắc có Yêu Vương. Muốn sang Huyền Băng Cốc hãy tới Bến Linh Chu phía Tây!',
+        'Thanh Vân Trấn nay đã mở rộng Tứ Đại Các, Tụ Linh Trận Quảng Trường và Kiếm Trủng phía Bắc! Đạo hữu hãy ra Bến Linh Chu bay sang Huyền Băng Cốc, Xích Hỏa Hoang Mạc hay Vạn Độc Đầm Lầy!',
     },
     {
       id: 'npc_merchant',
       name: 'Linh Dược Tiên Cô',
-      title: 'Linh Dược Tiên Các · Đan Dược',
+      title: 'Luyện Đan Các · Đan Dược & Lò Đan',
       role: 'merchant',
-      x: 2365,
-      y: 2046,
+      x: 2944,
+      y: 2444,
       greeting:
-        'Linh Dược Tiên Các cung cấp thượng phẩm đan dược và lò luyện pháp bảo. Hãy trang bị đủ trước khi lên Linh Chu du hành!',
+        'Lò Đan đồng trước Luyện Đan Các đang khai hỏa luyện đan! Đạo hữu có thể mua Hồi Xuân Đan, nâng cấp Pháp Bảo hoặc thu thập Linh Thảo ngoài bãi quái!',
     },
     {
       id: 'npc_boatman_tv',
       name: 'Thuyền Phu Vân Hải',
       title: 'Chưởng Quản Bến Linh Chu',
       role: 'boatman',
-      x: 560,
-      y: 1986,
+      x: 640,
+      y: 2498,
       greeting:
-        'Linh Chu đã nạp đầy linh thạch! Đạo hữu muốn khởi hành sang Huyền Băng Cốc hay quan sát Bản Đồ Thế Giới?',
+        'Hải trình Linh Chu đã thông suốt cả 4 Châu: Thanh Vân Châu, Huyền Băng Cốc, Xích Hỏa Hoang Mạc và Vạn Độc Đầm Lầy! Đạo hữu muốn xuất phát tới đâu?',
     },
   ],
   monsterSpawns: [
-    // Western & Central Rừng Trúc (Balanced Melee Yêu Lang + Ranged Trúc Yêu Pháp Sư!)
-    { id: 'tv_m1', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 2980, y: 1840, patrolRadius: 120 },
-    { id: 'tv_m2', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3060, y: 2220, patrolRadius: 110 },
-    { id: 'tv_m3', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3260, y: 1520, patrolRadius: 110 },
-    { id: 'tv_m4', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 3320, y: 2480, patrolRadius: 135 },
-    { id: 'tv_m5', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 3280, y: 1980, patrolRadius: 120 },
-    // Deep Rừng Trúc across the stream
-    { id: 'tv_m6', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 3860, y: 1580, patrolRadius: 140 },
-    { id: 'tv_m7', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3960, y: 2040, patrolRadius: 120 },
-    { id: 'tv_m8', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 3880, y: 2660, patrolRadius: 140 },
-    { id: 'tv_m9', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 4260, y: 1840, patrolRadius: 125 },
-    { id: 'tv_m10', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 4220, y: 2420, patrolRadius: 125 },
-    { id: 'tv_m11', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 4320, y: 1320, patrolRadius: 130 },
-    { id: 'tv_m12', kind: 'blossom_demon', name: 'Độc Vụ Yêu Hoa', x: 4260, y: 2940, patrolRadius: 130 },
-    // Northern Guardians approaching Cổ Kiếm Đàn
-    { id: 'tv_m13', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 1680, y: 1180, patrolRadius: 110 },
-    { id: 'tv_m14', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 2640, y: 1180, patrolRadius: 110 },
+    // Western & Central Rừng Trúc (Melee + Ranged)
+    { id: 'tv_m1', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 3680, y: 2220, patrolRadius: 130 },
+    { id: 'tv_m2', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3760, y: 2780, patrolRadius: 120 },
+    { id: 'tv_m3', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3980, y: 1840, patrolRadius: 125 },
+    { id: 'tv_m4', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 4040, y: 3120, patrolRadius: 145 },
+    { id: 'tv_m5', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 4080, y: 2460, patrolRadius: 130 },
+    // Deep Rừng Trúc across the mountain stream
+    { id: 'tv_m6', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 4820, y: 1860, patrolRadius: 150 },
+    { id: 'tv_m7', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 4940, y: 2520, patrolRadius: 135 },
+    { id: 'tv_m8', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 4860, y: 3260, patrolRadius: 145 },
+    { id: 'tv_m9', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 5340, y: 2220, patrolRadius: 135 },
+    { id: 'tv_m10', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 5320, y: 2940, patrolRadius: 135 },
+    { id: 'tv_m11', kind: 'wolf_fiend', name: 'Yêu Lang Rừng Trúc', x: 5380, y: 1480, patrolRadius: 140 },
+    { id: 'tv_m12', kind: 'blossom_demon', name: 'Độc Vụ Yêu Hoa', x: 5280, y: 3680, patrolRadius: 140 },
+    { id: 'tv_m13', kind: 'fox_spirit', name: 'Trúc Lâm Hồ Yêu', x: 4320, y: 3740, patrolRadius: 140 },
+    { id: 'tv_m14', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 4540, y: 1340, patrolRadius: 125 },
+    // Kiếm Trủng & Northern Guardians approaching Cổ Kiếm Đàn
+    { id: 'tv_m15', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 2260, y: 1460, patrolRadius: 120 },
+    { id: 'tv_m16', kind: 'bamboo_mage', name: 'Trúc Yêu Pháp Sư', x: 3180, y: 1460, patrolRadius: 120 },
+    { id: 'tv_m17', kind: 'sword_golem', name: 'Kiếm Khôi Cổ Mộ', x: 2040, y: 1080, patrolRadius: 120 },
+    { id: 'tv_m18', kind: 'blossom_demon', name: 'Độc Vụ Yêu Hoa', x: 3420, y: 1080, patrolRadius: 120 },
   ],
   defaultAmbient: 'petals',
   getRegionAt(x, y) {
-    if (x < 960 && y >= 1650 && y <= 2450) {
+    if (x < 1120 && y >= 2100 && y <= 3020) {
       return {
         id: 'ben_linh_chu',
         name: 'Bến Linh Chu · An Toàn',
@@ -340,7 +356,7 @@ export const THANH_VAN_CONFIG: PlayableZoneConfig = {
         ambient: 'petals',
       };
     }
-    if (y < 1320 && x >= 1360 && x <= 2960) {
+    if (y < 1520 && x >= 1780 && x <= 3660) {
       return {
         id: 'co_kiem_dan',
         name: 'Cổ Kiếm Đàn · PvP & Boss',
@@ -348,7 +364,7 @@ export const THANH_VAN_CONFIG: PlayableZoneConfig = {
         ambient: 'embers',
       };
     }
-    if (x >= 1480 && x <= 2840 && y >= 1520 && y <= 2580) {
+    if (x >= 1940 && x <= 3500 && y >= 1960 && y <= 3160) {
       return {
         id: 'thanh_van_tran',
         name: 'Thanh Vân Trấn · An Toàn',
@@ -366,27 +382,27 @@ export const THANH_VAN_CONFIG: PlayableZoneConfig = {
 };
 
 // ---------------------------------------------------------------------------
-// ZONE 2: HUYỀN BĂNG CỐC (3840 x 2880 px — 120 x 90 tiles!)
+// ZONE 2: HUYỀN BĂNG CỐC (Expanded 6000 x 4500 px!)
 // ---------------------------------------------------------------------------
 export const HUYEN_BANG_CONFIG: PlayableZoneConfig = {
   id: 'huyen_bang_coc',
   name: 'Huyền Băng Cốc',
   shortName: 'Huyền Băng Cốc',
-  subtitle: 'Bến Tuyết Cảng · Băng Lâm Tuyết Nguyên · Hàn Băng Tế Đàn',
+  subtitle: 'Bến Tuyết Cảng · Hàn Băng Điện · Băng Lâm Tuyết Nguyên · Hàn Băng Tế Đàn',
   realmTier: 'Trúc Cơ – Kim Đan',
-  cols: 120,
-  rows: 90,
-  width: 120 * 32, // 3840
-  height: 90 * 32, // 2880
+  cols: STANDARD_MAP_COLS,
+  rows: STANDARD_MAP_ROWS,
+  width: STANDARD_MAP_WIDTH,
+  height: STANDARD_MAP_HEIGHT,
   bgColor: '#1e3448',
   minimapBg: '#2b4f6e',
-  dockPosition: { x: 528, y: 1536 },
-  dockShipPosition: { x: 352, y: 1536 },
-  playerSpawnAtTown: { x: 1280, y: 1536 },
-  playerSpawnAtDock: { x: 576, y: 1536 },
-  safeCenter: { x: 1120, y: 1536 },
-  farmCenter: { x: 2680, y: 1620 },
-  bossAltarCenter: { x: 2048, y: 592 },
+  dockPosition: { x: 640, y: 2400 },
+  dockShipPosition: { x: 448, y: 2400 },
+  playerSpawnAtTown: { x: 1640, y: 2420 },
+  playerSpawnAtDock: { x: 688, y: 2400 },
+  safeCenter: { x: 1580, y: 2400 },
+  farmCenter: { x: 4180, y: 2520 },
+  bossAltarCenter: { x: 3120, y: 820 },
   bossKind: 'ice_phoenix_boss',
   bossName: 'Băng Phượng · Tuyết Vực Thần Điểu',
   bossTitle: 'Thượng Cổ Thần Điểu · Hàn Băng Tế Đàn',
@@ -398,39 +414,43 @@ export const HUYEN_BANG_CONFIG: PlayableZoneConfig = {
       name: 'Thuyền Phu Băng Hà',
       title: 'Bến Linh Chu Tuyết Cảng',
       role: 'boatman',
-      x: 528,
-      y: 1474,
+      x: 640,
+      y: 2338,
       greeting:
-        'Hàn khí nơi đây thấu xương! Đạo hữu muốn lên Linh Chu trở về Thanh Vân Châu bất cứ lúc nào hãy gọi ta.',
+        'Hàn khí Huyền Băng Cốc thấu xương! Đạo hữu muốn lên Linh Chu tới Thanh Vân Châu, Xích Hỏa Hoang Mạc hay Vạn Độc Đầm Lầy?',
     },
     {
       id: 'npc_ice_merchant',
       name: 'Hàn Tuyết Tiên Cô',
-      title: 'Dịch Trạm Băng Cốc',
+      title: 'Hàn Băng Điện · Đan Dược',
       role: 'merchant',
-      x: 1150,
-      y: 1430,
+      x: 1580,
+      y: 2292,
       greeting:
-        'Băng Phượng tại Hàn Băng Tế Đàn phía Bắc cực kỳ hung mãnh. Hãy bổ sung Hồi Xuân Đan trước khi khiêu chiến!',
+        'Băng Phượng tại Hàn Băng Tế Đàn phía Bắc cực kỳ hung mãnh. Đừng quên thu thập Tuyết Linh Thảo và Mỏ Linh Thạch rải rác ngoài Băng Lâm!',
     },
   ],
   monsterSpawns: [
-    // Balanced Melee Băng Lang + Ranged Tuyết Tinh Linh + Hàn Băng Tinh Khôi!
-    { id: 'hb_m1', kind: 'ice_wolf', name: 'Băng Lang', x: 1840, y: 1360, patrolRadius: 120 },
-    { id: 'hb_m2', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 1920, y: 1740, patrolRadius: 120 },
-    { id: 'hb_m3', kind: 'ice_wolf', name: 'Băng Lang', x: 2260, y: 1540, patrolRadius: 125 },
-    { id: 'hb_m4', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 2340, y: 1140, patrolRadius: 110 },
-    { id: 'hb_m5', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2480, y: 1980, patrolRadius: 125 },
-    { id: 'hb_m6', kind: 'ice_wolf', name: 'Băng Lang', x: 2880, y: 1340, patrolRadius: 130 },
-    { id: 'hb_m7', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 3040, y: 1680, patrolRadius: 120 },
-    { id: 'hb_m8', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2980, y: 2140, patrolRadius: 125 },
-    { id: 'hb_m9', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 3320, y: 1480, patrolRadius: 120 },
-    { id: 'hb_m10', kind: 'ice_wolf', name: 'Băng Lang', x: 1640, y: 980, patrolRadius: 110 },
-    { id: 'hb_m11', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2420, y: 960, patrolRadius: 110 },
+    { id: 'hb_m1', kind: 'ice_wolf', name: 'Băng Lang', x: 2560, y: 2040, patrolRadius: 135 },
+    { id: 'hb_m2', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 2680, y: 2740, patrolRadius: 130 },
+    { id: 'hb_m3', kind: 'ice_wolf', name: 'Băng Lang', x: 3120, y: 2380, patrolRadius: 135 },
+    { id: 'hb_m4', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 3260, y: 1740, patrolRadius: 120 },
+    { id: 'hb_m5', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 3380, y: 3120, patrolRadius: 135 },
+    { id: 'hb_m6', kind: 'ice_wolf', name: 'Băng Lang', x: 4380, y: 1940, patrolRadius: 145 },
+    { id: 'hb_m7', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 4620, y: 2560, patrolRadius: 130 },
+    { id: 'hb_m8', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 4540, y: 3280, patrolRadius: 135 },
+    { id: 'hb_m9', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 5180, y: 2140, patrolRadius: 130 },
+    { id: 'hb_m10', kind: 'ice_wolf', name: 'Băng Lang', x: 5260, y: 2920, patrolRadius: 140 },
+    { id: 'hb_m11', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 5120, y: 1420, patrolRadius: 130 },
+    { id: 'hb_m12', kind: 'ice_golem', name: 'Hàn Băng Tinh Khôi', x: 4980, y: 3680, patrolRadius: 135 },
+    { id: 'hb_m13', kind: 'ice_wolf', name: 'Băng Lang', x: 2480, y: 1380, patrolRadius: 125 },
+    { id: 'hb_m14', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 3740, y: 1380, patrolRadius: 125 },
+    { id: 'hb_m15', kind: 'ice_wolf', name: 'Băng Lang', x: 2360, y: 3560, patrolRadius: 135 },
+    { id: 'hb_m16', kind: 'snow_sprite', name: 'Tuyết Tinh Linh', x: 3640, y: 3680, patrolRadius: 130 },
   ],
   defaultAmbient: 'snow',
   getRegionAt(x, y) {
-    if (x < 1380 && y >= 1180 && y <= 1900) {
+    if (x < 2040 && y >= 1880 && y <= 2920) {
       return {
         id: 'tuyet_cang',
         name: 'Tuyết Cảng · Bến Linh Chu',
@@ -438,7 +458,7 @@ export const HUYEN_BANG_CONFIG: PlayableZoneConfig = {
         ambient: 'snow',
       };
     }
-    if (y < 1040 && x >= 1420 && x <= 2680) {
+    if (y < 1460 && x >= 2240 && x <= 4020) {
       return {
         id: 'han_bang_dan',
         name: 'Hàn Băng Tế Đàn · Boss',
@@ -455,9 +475,205 @@ export const HUYEN_BANG_CONFIG: PlayableZoneConfig = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// ZONE 3: XÍCH HỎA HOANG MẠC (6000 x 4500 px · Cảnh giới Kim Đan!)
+// ---------------------------------------------------------------------------
+export const XICH_HOA_CONFIG: PlayableZoneConfig = {
+  id: 'xich_hoa_hoang_mac',
+  name: 'Xích Hỏa Hoang Mạc',
+  shortName: 'Xích Hỏa Mạc',
+  subtitle: 'Hỏa Thần Điện · Sông Dung Nham · Cổ Thành Phế Tích · Hỏa Thần Đàn',
+  realmTier: 'Kim Đan',
+  cols: STANDARD_MAP_COLS,
+  rows: STANDARD_MAP_ROWS,
+  width: STANDARD_MAP_WIDTH,
+  height: STANDARD_MAP_HEIGHT,
+  bgColor: '#431a0d',
+  minimapBg: '#6c2d14',
+  dockPosition: { x: 640, y: 2400 },
+  dockShipPosition: { x: 448, y: 2400 },
+  playerSpawnAtTown: { x: 1620, y: 2420 },
+  playerSpawnAtDock: { x: 688, y: 2400 },
+  safeCenter: { x: 1580, y: 2400 },
+  farmCenter: { x: 4160, y: 2500 },
+  bossAltarCenter: { x: 3160, y: 820 },
+  bossKind: 'fire_qilin_boss',
+  bossName: 'Hỏa Kỳ Lân · Viêm Đế Thần Thú',
+  bossTitle: 'Thái Cổ Thần Thú · Hỏa Thần Đàn',
+  bossAltarColor: '#f97316',
+  bossAltarAccent: '#fde047',
+  npcs: [
+    {
+      id: 'npc_boatman_xh',
+      name: 'Thuyền Phu Xích Diễm',
+      title: 'Bến Linh Chu Xích Hỏa',
+      role: 'boatman',
+      x: 640,
+      y: 2338,
+      greeting:
+        'Cát nóng Xích Hỏa Hoang Mạc như thiêu đốt! Đạo hữu muốn lên Linh Chu sang Vạn Độc Đầm Lầy hay quay về Thanh Vân Châu?',
+    },
+    {
+      id: 'npc_fire_merchant',
+      name: 'Viêm Đan Trưởng Lão',
+      title: 'Hỏa Thần Điện · Đan Dược',
+      role: 'merchant',
+      x: 1580,
+      y: 2292,
+      greeting:
+        'Hỏa Kỳ Lân phía Bắc mỗi lần lao húc đều để lại vệt lửa thiêu đốt mặt đất! Hãy chuẩn bị Hồi Xuân Đan và né vòng cảnh báo đỏ thật kỹ!',
+    },
+  ],
+  monsterSpawns: [
+    // Desert ruins & volcanic approaches (Hỏa Sư melee + Dung Nham Pháp Sư ranged)
+    { id: 'xh_m1', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 2540, y: 2060, patrolRadius: 140 },
+    { id: 'xh_m2', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 2680, y: 2740, patrolRadius: 130 },
+    { id: 'xh_m3', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 3140, y: 2380, patrolRadius: 140 },
+    { id: 'xh_m4', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 3280, y: 1760, patrolRadius: 130 },
+    { id: 'xh_m5', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 3360, y: 3120, patrolRadius: 145 },
+    // East bank across the flowing lava river
+    { id: 'xh_m6', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 4480, y: 1920, patrolRadius: 145 },
+    { id: 'xh_m7', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 4640, y: 2520, patrolRadius: 135 },
+    { id: 'xh_m8', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 4580, y: 3260, patrolRadius: 145 },
+    { id: 'xh_m9', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 5220, y: 2140, patrolRadius: 135 },
+    { id: 'xh_m10', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 5280, y: 2940, patrolRadius: 145 },
+    { id: 'xh_m11', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 5140, y: 1440, patrolRadius: 130 },
+    { id: 'xh_m12', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 5040, y: 3680, patrolRadius: 140 },
+    // Northern approaches to Hỏa Thần Đàn
+    { id: 'xh_m13', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 2520, y: 1380, patrolRadius: 125 },
+    { id: 'xh_m14', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 3780, y: 1380, patrolRadius: 125 },
+    { id: 'xh_m15', kind: 'fire_lion', name: 'Hỏa Sư Hoang Mạc', x: 2380, y: 3560, patrolRadius: 140 },
+    { id: 'xh_m16', kind: 'lava_mage', name: 'Dung Nham Pháp Sư', x: 3680, y: 3720, patrolRadius: 130 },
+  ],
+  defaultAmbient: 'sandstorm',
+  getRegionAt(x, y) {
+    if (x < 2060 && y >= 1880 && y <= 2920) {
+      return {
+        id: 'xich_hoa_cang',
+        name: 'Hỏa Thần Điện · An Toàn',
+        isSafeZone: true,
+        ambient: 'sandstorm',
+      };
+    }
+    if (y < 1460 && x >= 2280 && x <= 4060) {
+      return {
+        id: 'hoa_than_dan',
+        name: 'Hỏa Thần Đàn · Boss',
+        isSafeZone: false,
+        ambient: 'embers',
+      };
+    }
+    return {
+      id: 'hoa_mac',
+      name: 'Xích Hỏa Hoang Mạc',
+      isSafeZone: false,
+      ambient: 'sandstorm',
+    };
+  },
+};
+
+// ---------------------------------------------------------------------------
+// ZONE 4: VẠN ĐỘC ĐẦM LẦY (6000 x 4500 px · Cảnh giới Nguyên Anh!)
+// ---------------------------------------------------------------------------
+export const VAN_DOC_CONFIG: PlayableZoneConfig = {
+  id: 'van_doc_dam_lay',
+  name: 'Vạn Độc Đầm Lầy',
+  shortName: 'Vạn Độc Đầm',
+  subtitle: 'Vạn Độc Môn · Hồ Độc Sủi Bọt · Nấm Phát Sáng · Cửu U Độc Đàn',
+  realmTier: 'Nguyên Anh',
+  cols: STANDARD_MAP_COLS,
+  rows: STANDARD_MAP_ROWS,
+  width: STANDARD_MAP_WIDTH,
+  height: STANDARD_MAP_HEIGHT,
+  bgColor: '#10241c',
+  minimapBg: '#163524',
+  dockPosition: { x: 640, y: 2400 },
+  dockShipPosition: { x: 448, y: 2400 },
+  playerSpawnAtTown: { x: 1620, y: 2420 },
+  playerSpawnAtDock: { x: 688, y: 2400 },
+  safeCenter: { x: 1580, y: 2400 },
+  farmCenter: { x: 4160, y: 2500 },
+  bossAltarCenter: { x: 3160, y: 820 },
+  bossKind: 'poison_serpent_boss',
+  bossName: 'Cửu U Độc Xà Vương · Độc Tôn',
+  bossTitle: 'Nguyên Anh Yêu Tôn · Cửu U Độc Đàn',
+  bossAltarColor: '#22c55e',
+  bossAltarAccent: '#c084fc',
+  npcs: [
+    {
+      id: 'npc_boatman_vd',
+      name: 'Thuyền Phu U Minh',
+      title: 'Bến Linh Chu Vạn Độc',
+      role: 'boatman',
+      x: 640,
+      y: 2338,
+      greeting:
+        'Chướng khí Vạn Độc Đầm Lầy bao phủ tứ phương! Đạo hữu muốn lên Linh Chu trở về Thanh Vân Châu hay bay sang Xích Hỏa Hoang Mạc?',
+    },
+    {
+      id: 'npc_venom_merchant',
+      name: 'Bích Độc Dược Sư',
+      title: 'Vạn Độc Môn · Giải Độc & Đan Dược',
+      role: 'merchant',
+      x: 1580,
+      y: 2292,
+      greeting:
+        'Cửu U Độc Xà Vương phun độc hình nón cực rộng và tạo vũng độc trên mặt đất. Hãy tận dụng cầu ván gỗ hoặc Ngự Kiếm Phi Hành vượt qua hồ độc!',
+    },
+  ],
+  monsterSpawns: [
+    // Marsh mounds & plank bridge approaches (Độc Nhện melee + Hoa Ăn Thịt Phun Độc ranged)
+    { id: 'vd_m1', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 2540, y: 2040, patrolRadius: 135 },
+    { id: 'vd_m2', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 2680, y: 2740, patrolRadius: 110 },
+    { id: 'vd_m3', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 3140, y: 2380, patrolRadius: 135 },
+    { id: 'vd_m4', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 3320, y: 1780, patrolRadius: 110 },
+    { id: 'vd_m5', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 3360, y: 3140, patrolRadius: 140 },
+    // Eastern marsh islands
+    { id: 'vd_m6', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 4460, y: 1940, patrolRadius: 140 },
+    { id: 'vd_m7', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 4640, y: 2520, patrolRadius: 115 },
+    { id: 'vd_m8', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 4580, y: 3260, patrolRadius: 140 },
+    { id: 'vd_m9', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 5220, y: 2140, patrolRadius: 115 },
+    { id: 'vd_m10', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 5280, y: 2940, patrolRadius: 140 },
+    { id: 'vd_m11', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 5140, y: 1440, patrolRadius: 115 },
+    { id: 'vd_m12', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 5040, y: 3680, patrolRadius: 135 },
+    // Northern approach to Cửu U Độc Đàn
+    { id: 'vd_m13', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 2520, y: 1380, patrolRadius: 125 },
+    { id: 'vd_m14', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 3780, y: 1380, patrolRadius: 115 },
+    { id: 'vd_m15', kind: 'venom_spider', name: 'Độc Nhện Đầm Lầy', x: 2380, y: 3560, patrolRadius: 135 },
+    { id: 'vd_m16', kind: 'carnivore_flower', name: 'Hoa Ăn Thịt Phun Độc', x: 3680, y: 3720, patrolRadius: 115 },
+  ],
+  defaultAmbient: 'poison_mist',
+  getRegionAt(x, y) {
+    if (x < 2060 && y >= 1880 && y <= 2920) {
+      return {
+        id: 'van_doc_cang',
+        name: 'Vạn Độc Môn · An Toàn',
+        isSafeZone: true,
+        ambient: 'poison_mist',
+      };
+    }
+    if (y < 1460 && x >= 2280 && x <= 4060) {
+      return {
+        id: 'cuu_u_dan',
+        name: 'Cửu U Độc Đàn · Boss',
+        isSafeZone: false,
+        ambient: 'poison_mist',
+      };
+    }
+    return {
+      id: 'doc_dam',
+      name: 'Vạn Độc Đầm Lầy',
+      isSafeZone: false,
+      ambient: 'poison_mist',
+    };
+  },
+};
+
 export const PLAYABLE_ZONES: Record<PlayableZoneId, PlayableZoneConfig> = {
   thanh_van_chau: THANH_VAN_CONFIG,
   huyen_bang_coc: HUYEN_BANG_CONFIG,
+  xich_hoa_hoang_mac: XICH_HOA_CONFIG,
+  van_doc_dam_lay: VAN_DOC_CONFIG,
 };
 
 export function getZoneConfig(zoneId: PlayableZoneId): PlayableZoneConfig {
@@ -465,5 +681,10 @@ export function getZoneConfig(zoneId: PlayableZoneId): PlayableZoneConfig {
 }
 
 export function isZonePlayable(zoneId: ZoneId): zoneId is PlayableZoneId {
-  return zoneId === 'thanh_van_chau' || zoneId === 'huyen_bang_coc';
+  return (
+    zoneId === 'thanh_van_chau' ||
+    zoneId === 'huyen_bang_coc' ||
+    zoneId === 'xich_hoa_hoang_mac' ||
+    zoneId === 'van_doc_dam_lay'
+  );
 }

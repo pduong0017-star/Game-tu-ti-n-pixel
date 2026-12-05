@@ -26,6 +26,7 @@ interface ActionButtonsProps {
   onOpenWorldMap: () => void;
   onTriggerFormation: () => void;
   onTriggerTalisman: () => void;
+  onStartGather: () => void;
 }
 
 function RadialSweep({ ratio, stroke, size }: { ratio: number; stroke: string; size: number }) {
@@ -88,6 +89,7 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
   onOpenWorldMap,
   onTriggerFormation,
   onTriggerTalisman,
+  onStartGather,
 }) => {
   const [pressed, setPressed] = useState<string | null>(null);
 
@@ -180,6 +182,26 @@ export const ActionButtons: React.FC<ActionButtonsProps> = ({
           >
             <Ship className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>Lên Linh Chu</span>
+          </button>
+        )}
+
+        {hud.nearbyResource && hud.gatherProgress <= 0 && (
+          <button
+            type="button"
+            data-testid="btn-gather"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              onStartGather();
+            }}
+            onClick={onStartGather}
+            className={`touch-btn pointer-events-auto flex items-center gap-1.5 min-h-[38px] px-3 py-1 rounded-lg border-2 text-xs font-bold ring-2 ${
+              hud.nearbyResource.kind === 'spirit_herb_node'
+                ? 'bg-[#082419]/94 border-emerald-300 text-emerald-100 ring-emerald-400/35'
+                : 'bg-[#092036]/94 border-sky-300 text-sky-100 ring-sky-400/35'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>Thu Thập · {hud.nearbyResource.name}</span>
           </button>
         )}
 

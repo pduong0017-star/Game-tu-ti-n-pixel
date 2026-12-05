@@ -147,9 +147,15 @@ export function isLowObstacleForFlight(propKind: string): boolean {
     propKind === 'rock_cluster' ||
     propKind === 'stone_lantern' ||
     propKind === 'frost_lantern' ||
+    propKind === 'green_lantern' ||
     propKind === 'broken_sword' ||
+    propKind === 'sword_tomb_cluster' ||
     propKind === 'snow_lotus' ||
-    propKind === 'ice_crystal_small'
+    propKind === 'ice_crystal_small' ||
+    propKind === 'qi_cactus' ||
+    propKind === 'marsh_roots' ||
+    propKind === 'glowing_mushroom' ||
+    propKind === 'weapon_rack'
   );
 }
 
@@ -1413,3 +1419,331 @@ export function drawAscensionPillar(
 
   ctx.restore();
 }
+
+// ============================================================================
+// 6. WORLD LANDMARK & HAZARD RENDERERS (PLAZA TỤ LINH TRẬN, RESOURCES, DOT POOLS)
+// ============================================================================
+
+export interface PersistentGroundHazard {
+  id: number;
+  kind: 'fire_trail' | 'poison_pool';
+  x: number;
+  y: number;
+  radius: number;
+  life: number;
+  maxLife: number;
+  damagePerTick: number;
+  tickTimer: number;
+  seed: number;
+}
+
+/**
+ * Ancient engraved Spirit-Gathering Formation in Thanh Vân Trấn central plaza.
+ * Standing or meditating inside boosts HP/MP regen & Tu Vi absorption!
+ */
+export function drawPlazaSpiritFormation(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  time: number,
+  playerInside: boolean
+): void {
+  const pulse = 0.72 + Math.sin(time * 2.4) * 0.14 + (playerInside ? 0.22 : 0);
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(1, 0.74);
+
+  // Subtle carved stone base ring (source-over)
+  ctx.strokeStyle = 'rgba(20, 83, 74, 0.55)';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Luminous Jade & Gold engraved runes (lighter, zero shadowBlur!)
+  ctx.globalCompositeOperation = 'lighter';
+  const grad = ctx.createRadialGradient(0, 0, 12, 0, 0, radius);
+  grad.addColorStop(0, playerInside ? 'rgba(45, 212, 191, 0.28)' : 'rgba(45, 212, 191, 0.16)');
+  grad.addColorStop(0.65, playerInside ? 'rgba(250, 204, 21, 0.14)' : 'rgba(56, 189, 248, 0.08)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.rotate(time * 0.18);
+  ctx.globalAlpha = pulse * 0.65;
+  ctx.strokeStyle = '#5eead4';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius - 4, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.74, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // 8 Ancient Daoist Trigram markers
+  ctx.fillStyle = '#fef08a';
+  for (let i = 0; i < 8; i++) {
+    ctx.save();
+    ctx.rotate((i / 8) * Math.PI * 2);
+    const ty = -radius * 0.87;
+    ctx.fillRect(-9, ty, 18, 2.2);
+    ctx.fillRect(-9, ty + 4.5, 7, 2.2);
+    ctx.fillRect(2, ty + 4.5, 7, 2.2);
+    ctx.fillRect(-9, ty + 9, 18, 2.2);
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Counter-rotating inner lotus hexagon
+  ctx.save();
+  ctx.rotate(-time * 0.28);
+  ctx.globalAlpha = pulse * 0.58;
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const px = Math.cos(a) * radius * 0.48;
+    const py = Math.sin(a) * radius * 0.48;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  // Center Taiji lotus medallion
+  ctx.globalAlpha = pulse * 0.7;
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, 22, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
+ * Renders a gatherable field node (Linh Thảo or Mỏ Linh Thạch) with sparkling aura when ready,
+ * or depleted stump/rock with subtle respawn progress arc when on 30s cooldown.
+ */
+export function drawResourceNode(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  kind: 'spirit_herb_node' | 'spirit_ore_node',
+  accentColor: string,
+  respawnTimer: number,
+  respawnMax: number,
+  time: number,
+  isHighlighted: boolean
+): void {
+  const rx = Math.round(x);
+  const ry = Math.round(y);
+  const ready = respawnTimer <= 0;
+
+  ctx.save();
+  ctx.translate(rx, ry);
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 13, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  if (!ready) {
+    // Depleted state + subtle respawn ring
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(-7, -5, 14, 6);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-5, -7, 10, 4);
+    const pct = Math.max(0, Math.min(1, 1 - respawnTimer / respawnMax));
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -4, 11, -Math.PI * 0.5, -Math.PI * 0.5 + pct * Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  // Luminous ground aura when ready
+  const pulse = 0.72 + Math.sin(time * 4.5 + x * 0.03) * 0.22;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const grad = ctx.createRadialGradient(0, -6, 2, 0, -6, isHighlighted ? 30 : 22);
+  grad.addColorStop(0, accentColor);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = isHighlighted ? 0.55 : 0.34 * pulse;
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(0, -6, isHighlighted ? 30 : 22, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  if (kind === 'spirit_herb_node') {
+    // Crisp glowing Spirit Herb (Linh Thảo)
+    ctx.fillStyle = '#064e3b';
+    ctx.fillRect(-3, -10, 6, 11);
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(-10, -11, 8, 5);
+    ctx.fillRect(2, -11, 8, 5);
+    ctx.fillStyle = '#34d399';
+    ctx.fillRect(-8, -16, 6, 7);
+    ctx.fillRect(2, -16, 6, 7);
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(-4, -22, 8, 8);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-2, -20, 4, 4);
+  } else {
+    // Sparkling Spirit Stone Vein (Mỏ Linh Thạch)
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-12, -8, 24, 10);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(-10, -10, 20, 7);
+    // 3 protruding luminous crystal shards
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-10, -18, 7, 11);
+    ctx.fillRect(-3, -24, 8, 17);
+    ctx.fillRect(4, -17, 7, 10);
+
+    ctx.fillStyle = accentColor;
+    ctx.fillRect(-9, -17, 5, 9);
+    ctx.fillRect(-2, -23, 6, 15);
+    ctx.fillRect(5, -16, 5, 8);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(-1, -22, 2, 10);
+    ctx.fillRect(-8, -16, 2, 5);
+    ctx.fillRect(6, -15, 2, 4);
+  }
+
+  // Twinkling sparkle star
+  const spY = -20 - Math.sin(time * 5 + y * 0.04) * 4;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = '#fef9c3';
+  ctx.globalAlpha = 0.65 + Math.sin(time * 9 + x) * 0.3;
+  ctx.fillRect(-1, spY - 3, 2, 6);
+  ctx.fillRect(-3, spY - 1, 6, 2);
+  ctx.restore();
+
+  // Interactive proximity ring
+  if (isHighlighted) {
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 18, 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws Boss persistent ground hazards:
+ * - Hỏa Kỳ Lân burning fire trails (crimson/amber flickering flames)
+ * - Cửu U Độc Xà Vương lingering bubbling emerald poison pools
+ */
+export function drawGroundHazards(
+  ctx: CanvasRenderingContext2D,
+  hazards: PersistentGroundHazard[],
+  time: number,
+  camX: number,
+  camY: number,
+  viewW: number,
+  viewH: number
+): void {
+  const pad = 250;
+  for (let i = 0; i < hazards.length; i++) {
+    const h = hazards[i];
+    if (
+      h.x < camX - pad ||
+      h.x > camX + viewW + pad ||
+      h.y < camY - pad ||
+      h.y > camY + viewH + pad
+    ) {
+      continue;
+    }
+    const fade = Math.min(1, h.life / 0.7);
+    ctx.save();
+    ctx.translate(Math.round(h.x), Math.round(h.y));
+
+    if (h.kind === 'fire_trail') {
+      // Scorched dark ember ring
+      ctx.globalAlpha = fade * 0.55;
+      ctx.fillStyle = '#450a0a';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h.radius, h.radius * 0.66, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blazing additive fire core + 4 flickering flame tongues
+      ctx.globalCompositeOperation = 'lighter';
+      const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, h.radius);
+      grad.addColorStop(0, 'rgba(254, 240, 138, 0.72)');
+      grad.addColorStop(0.5, 'rgba(249, 115, 22, 0.52)');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h.radius, h.radius * 0.68, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let f = 0; f < 4; f++) {
+        const fa = h.seed + f * 1.57;
+        const fx = Math.cos(fa) * h.radius * 0.45;
+        const fy = Math.sin(fa) * h.radius * 0.28;
+        const fh = 10 + Math.sin(time * 16 + f * 2 + h.seed) * 4;
+        ctx.fillStyle = f % 2 === 0 ? '#fb923c' : '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(fx - 4, fy);
+        ctx.lineTo(fx, fy - fh);
+        ctx.lineTo(fx + 4, fy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      // Poison pool (bubbling luminous emerald-purple puddle)
+      ctx.globalAlpha = fade * 0.62;
+      ctx.fillStyle = '#14532d';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h.radius, h.radius * 0.66, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalCompositeOperation = 'lighter';
+      const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, h.radius);
+      grad.addColorStop(0, 'rgba(74, 222, 128, 0.58)');
+      grad.addColorStop(0.65, 'rgba(34, 197, 94, 0.36)');
+      grad.addColorStop(1, 'rgba(168, 85, 247, 0)');
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h.radius, h.radius * 0.66, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bubbling toxic blisters
+      ctx.strokeStyle = '#bbf7d0';
+      ctx.lineWidth = 1.4;
+      for (let b = 0; b < 3; b++) {
+        const cycle = (time * 1.8 + h.seed + b * 0.33) % 1;
+        const bx = Math.cos(h.seed * 3 + b * 2.1) * h.radius * 0.48;
+        const by = Math.sin(h.seed * 2 + b * 2.1) * h.radius * 0.3 - cycle * 6;
+        const br = 2.5 + cycle * 4;
+        ctx.globalAlpha = fade * (1 - cycle) * 0.85;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    ctx.restore();
+  }
+}
+

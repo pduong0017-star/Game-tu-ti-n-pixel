@@ -30,9 +30,15 @@ export const WorldMapModal: React.FC<WorldMapModalProps> = ({
   onDepartZone,
 }) => {
   const [tab, setTab] = useState<WorldTab>('lower');
-  const [selectedId, setSelectedId] = useState<ZoneId>(
-    hud.zoneId === 'thanh_van_chau' ? 'huyen_bang_coc' : 'thanh_van_chau',
-  );
+  const defaultNextZone: ZoneId =
+    hud.zoneId === 'thanh_van_chau'
+      ? 'huyen_bang_coc'
+      : hud.zoneId === 'huyen_bang_coc'
+        ? 'xich_hoa_hoang_mac'
+        : hud.zoneId === 'xich_hoa_hoang_mac'
+          ? 'van_doc_dam_lay'
+          : 'thanh_van_chau';
+  const [selectedId, setSelectedId] = useState<ZoneId>(defaultNextZone);
 
   const selectedZone: WorldMapZoneNode =
     LOWER_REALM_ZONES.find((z) => z.id === selectedId) ?? LOWER_REALM_ZONES[0];

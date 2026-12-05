@@ -393,8 +393,23 @@ export function getShopUpgrades(upgrades: UpgradeLevels, stones: number): ShopUp
 }
 
 export function getEnemyArchetype(kind: EnemyKind): EnemyArchetype {
-  if (kind === 'world_boss' || kind === 'ice_phoenix_boss') return 'boss';
-  if (kind === 'bamboo_mage' || kind === 'snow_sprite' || kind === 'blossom_demon') return 'ranged';
+  if (
+    kind === 'world_boss' ||
+    kind === 'ice_phoenix_boss' ||
+    kind === 'fire_qilin_boss' ||
+    kind === 'poison_serpent_boss'
+  ) {
+    return 'boss';
+  }
+  if (
+    kind === 'bamboo_mage' ||
+    kind === 'snow_sprite' ||
+    kind === 'blossom_demon' ||
+    kind === 'lava_mage' ||
+    kind === 'carnivore_flower'
+  ) {
+    return 'ranged';
+  }
   return 'melee';
 }
 
@@ -550,6 +565,90 @@ export function getEnemyStats(kind: EnemyKind): {
         radius: 34,
         archetype: 'boss',
         preferredRange: 150,
+        windupDuration: 1.05,
+      };
+    case 'fire_lion':
+      return {
+        hp: 265,
+        speed: 138,
+        damage: 28,
+        attackRange: 68,
+        aggroRange: 290,
+        tuViDrop: 46,
+        stoneDrop: 24,
+        radius: 18,
+        archetype: 'melee',
+        preferredRange: 56,
+        windupDuration: 0.34,
+      };
+    case 'lava_mage':
+      return {
+        hp: 215,
+        speed: 88,
+        damage: 30,
+        attackRange: 260,
+        aggroRange: 310,
+        tuViDrop: 52,
+        stoneDrop: 28,
+        radius: 17,
+        archetype: 'ranged',
+        preferredRange: 195,
+        windupDuration: 0.54,
+      };
+    case 'fire_qilin_boss':
+      return {
+        hp: 4600,
+        speed: 112,
+        damage: 52,
+        attackRange: 260,
+        aggroRange: 460,
+        tuViDrop: 340,
+        stoneDrop: 210,
+        radius: 35,
+        archetype: 'boss',
+        preferredRange: 155,
+        windupDuration: 1.0,
+      };
+    case 'venom_spider':
+      return {
+        hp: 340,
+        speed: 142,
+        damage: 35,
+        attackRange: 66,
+        aggroRange: 295,
+        tuViDrop: 62,
+        stoneDrop: 34,
+        radius: 18,
+        archetype: 'melee',
+        preferredRange: 52,
+        windupDuration: 0.32,
+      };
+    case 'carnivore_flower':
+      return {
+        hp: 295,
+        speed: 68,
+        damage: 36,
+        attackRange: 270,
+        aggroRange: 320,
+        tuViDrop: 66,
+        stoneDrop: 36,
+        radius: 19,
+        archetype: 'ranged',
+        preferredRange: 205,
+        windupDuration: 0.56,
+      };
+    case 'poison_serpent_boss':
+      return {
+        hp: 5800,
+        speed: 104,
+        damage: 62,
+        attackRange: 275,
+        aggroRange: 470,
+        tuViDrop: 460,
+        stoneDrop: 290,
+        radius: 36,
+        archetype: 'boss',
+        preferredRange: 165,
         windupDuration: 1.05,
       };
   }
@@ -824,6 +923,96 @@ export function resolveNameplateOffsets(items: NameplateBoxInput[]): Map<string,
   return result;
 }
 
+export const VIEWPORT_CULL_MARGIN = 250;
+export const RESOURCE_GATHER_RANGE = 76;
+export const RESOURCE_GATHER_DURATION = 1.0;
+export const RESOURCE_RESPAWN_SECONDS = 30;
+export const DPS_WINDOW_SECONDS = 5.0;
+
+/**
+ * Strict viewport culling check with configurable margin (~250px)
+ * so 6000x4500 maps with dense architecture & wildlife stay at 60 FPS on mobile.
+ */
+export function isInViewport(
+  x: number,
+  y: number,
+  camX: number,
+  camY: number,
+  viewW: number,
+  viewH: number,
+  margin = VIEWPORT_CULL_MARGIN
+): boolean {
+  return (
+    x >= camX - margin &&
+    x <= camX + viewW + margin &&
+    y >= camY - margin &&
+    y <= camY + viewH + margin
+  );
+}
+
+export interface DpsHitRecord {
+  time: number;
+  damage: number;
+}
+
+/**
+ * Computes real-time rolling DPS and total damage inside the rolling window (default 5s)
+ * for Thạch Bi Thí Luyện (DPS Test Stele).
+ */
+export function computeRollingDps(
+  hits: DpsHitRecord[],
+  nowSec: number,
+  windowSec = DPS_WINDOW_SECONDS
+): { currentDps: number; totalDamage: number; hitCount: number; active: boolean } {
+  if (hits.length === 0) {
+    return { currentDps: 0, totalDamage: 0, hitCount: 0, active: false };
+  }
+  const cutoff = nowSec - windowSec;
+  let sum = 0;
+  let count = 0;
+  let earliest = nowSec;
+  let latest = -Infinity;
+
+  for (let i = 0; i < hits.length; i++) {
+    const h = hits[i];
+    if (h.time >= cutoff && h.time <= nowSec + 0.01) {
+      sum += h.damage;
+      count++;
+      if (h.time < earliest) earliest = h.time;
+      if (h.time > latest) latest = h.time;
+    }
+  }
+
+  if (count === 0) {
+    return { currentDps: 0, totalDamage: 0, hitCount: 0, active: false };
+  }
+
+  const elapsed = Math.max(1.0, Math.min(windowSec, nowSec - earliest));
+  return {
+    currentDps: Math.round(sum / elapsed),
+    totalDamage: Math.round(sum),
+    hitCount: count,
+    active: nowSec - latest <= windowSec,
+  };
+}
+
+/**
+ * Pure check for whether a cultivator can harvest a gatherable resource node.
+ */
+export function canGatherResource(
+  playerX: number,
+  playerY: number,
+  nodeX: number,
+  nodeY: number,
+  respawnTimer: number,
+  range = RESOURCE_GATHER_RANGE
+): boolean {
+  if (respawnTimer > 0) return false;
+  const dx = playerX - nodeX;
+  const dy = playerY - nodeY;
+  return dx * dx + dy * dy <= range * range;
+}
+
 const SAVE_KEY = 'kiem_dao_mmorpg_topdown_v1';
 
 export function createDefaultSave(sectId: SectId = 'sword'): SavedMmorpgData {
@@ -851,6 +1040,12 @@ export function loadSavedProgress(): SavedMmorpgData | null {
     const validSect: SectId =
       parsed.sectId === 'thunder' || parsed.sectId === 'blade' ? parsed.sectId : 'sword';
     const validPet = parsed.petKind === 'nine_tail_fox' ? 'nine_tail_fox' : 'azure_dragon';
+    const validZone =
+      parsed.zoneId === 'huyen_bang_coc' ||
+      parsed.zoneId === 'xich_hoa_hoang_mac' ||
+      parsed.zoneId === 'van_doc_dam_lay'
+        ? parsed.zoneId
+        : 'thanh_van_chau';
     const def = createDefaultSave(validSect);
     return {
       sectId: validSect,
@@ -867,7 +1062,7 @@ export function loadSavedProgress(): SavedMmorpgData | null {
       },
       monstersSlain: typeof parsed.monstersSlain === 'number' ? Math.max(0, parsed.monstersSlain) : 0,
       claimedQuestIds: Array.isArray(parsed.claimedQuestIds) ? parsed.claimedQuestIds : [],
-      zoneId: parsed.zoneId === 'huyen_bang_coc' ? 'huyen_bang_coc' : 'thanh_van_chau',
+      zoneId: validZone,
     };
   } catch {
     return null;

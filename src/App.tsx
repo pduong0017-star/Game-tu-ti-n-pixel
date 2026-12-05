@@ -206,6 +206,7 @@ export default function App() {
   const handleToggleFlight = () => engineRef.current?.toggleFlight();
   const handleTriggerFormation = () => engineRef.current?.triggerFormation();
   const handleTriggerTalisman = () => engineRef.current?.triggerTalisman();
+  const handleStartGather = () => engineRef.current?.startGathering();
   const handleMeditate = () => engineRef.current?.toggleMeditate();
   const handleBreakthrough = () => engineRef.current?.triggerBreakthrough();
   const handleInteractNpc = () => engineRef.current?.interactNearbyNpc();
@@ -335,6 +336,7 @@ export default function App() {
               onOpenWorldMap={handleOpenWorldMap}
               onTriggerFormation={handleTriggerFormation}
               onTriggerTalisman={handleTriggerTalisman}
+              onStartGather={handleStartGather}
             />
           </div>
         )}

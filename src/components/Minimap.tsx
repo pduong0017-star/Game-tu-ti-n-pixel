@@ -15,15 +15,23 @@ export const Minimap: React.FC<MinimapProps> = ({
 }) => {
   const isPk = hud.combatMode === 'pk';
   const isIceZone = hud.zoneId === 'huyen_bang_coc';
+  const isFireZone = hud.zoneId === 'xich_hoa_hoang_mac';
+  const isPoisonZone = hud.zoneId === 'van_doc_dam_lay';
+
+  const bgClass = isIceZone
+    ? 'bg-[#2a4d6c]/92'
+    : isFireZone
+      ? 'bg-[#5c2714]/92'
+      : isPoisonZone
+        ? 'bg-[#16291e]/92'
+        : 'bg-[#1e4632]/92';
 
   return (
     <div className="pointer-events-auto flex flex-col items-end gap-1 select-none">
       {/* Compact Square Top-Right Minimap */}
       <div
         data-testid="minimap"
-        className={`relative w-[104px] h-[74px] sm:w-[122px] sm:h-[86px] rounded-md overflow-hidden border border-amber-400/55 ${
-          isIceZone ? 'bg-[#2a4d6c]/92' : 'bg-[#1e4632]/92'
-        }`}
+        className={`relative w-[104px] h-[74px] sm:w-[122px] sm:h-[86px] rounded-md overflow-hidden border border-amber-400/55 ${bgClass}`}
       >
         {/* Static World Region Landmarks per Zone */}
         {isIceZone ? (
@@ -52,6 +60,72 @@ export const Minimap: React.FC<MinimapProps> = ({
             <div
               className="absolute bg-slate-100/55"
               style={{ left: '52%', top: '28%', width: '4%', height: '26%' }}
+            />
+          </>
+        ) : isFireZone ? (
+          <>
+            {/* West Cloud-Sea & Xích Cảng Pier */}
+            <div className="absolute inset-y-0 left-0 w-[12%] bg-amber-500/40 border-r border-orange-300/45" />
+            <div
+              className="absolute bg-stone-500/85"
+              style={{ left: '8%', top: '50%', width: '22%', height: '6%' }}
+            />
+            {/* Glowing Lava River across central desert */}
+            <div
+              className="absolute top-2 bottom-2 w-[5px] bg-orange-400/90"
+              style={{ left: '61%' }}
+            />
+            {/* North Hỏa Kỳ Lân Volcanic Altar */}
+            <div
+              className="absolute rounded-full bg-[#38100a] border border-orange-400/75"
+              style={{ left: '34%', top: '7%', width: '30%', height: '26%' }}
+            />
+            {/* Central Hỏa Thần Điện Plaza */}
+            <div
+              className="absolute rounded-md bg-[#7c2d12]/90 border border-amber-300/60"
+              style={{ left: '26%', top: '44%', width: '24%', height: '22%' }}
+            />
+            {/* Desert Stone Roads & Bridges */}
+            <div
+              className="absolute bg-amber-200/50"
+              style={{ left: '48%', top: '52%', width: '40%', height: '4%' }}
+            />
+            <div
+              className="absolute bg-amber-200/50"
+              style={{ left: '46%', top: '28%', width: '4%', height: '24%' }}
+            />
+          </>
+        ) : isPoisonZone ? (
+          <>
+            {/* West Misty Pier */}
+            <div className="absolute inset-y-0 left-0 w-[12%] bg-emerald-900/70 border-r border-emerald-400/40" />
+            <div
+              className="absolute bg-amber-800/85"
+              style={{ left: '8%', top: '50%', width: '22%', height: '6%' }}
+            />
+            {/* Emerald Bubbling Poison Lakes */}
+            <div
+              className="absolute rounded-full bg-emerald-400/55 border border-lime-300/60"
+              style={{ left: '56%', top: '38%', width: '24%', height: '26%' }}
+            />
+            <div
+              className="absolute rounded-full bg-emerald-400/45 border border-lime-300/50"
+              style={{ left: '34%', top: '68%', width: '22%', height: '18%' }}
+            />
+            {/* North Cửu U Độc Đàn */}
+            <div
+              className="absolute rounded-full bg-[#132a1d] border border-lime-400/70"
+              style={{ left: '35%', top: '7%', width: '30%', height: '26%' }}
+            />
+            {/* Central Vạn Độc Môn Stilt Outpost */}
+            <div
+              className="absolute rounded-md bg-[#2a3b2c]/90 border border-emerald-300/55"
+              style={{ left: '24%', top: '42%', width: '22%', height: '22%' }}
+            />
+            {/* Plank Bridges */}
+            <div
+              className="absolute bg-amber-700/80"
+              style={{ left: '44%', top: '50%', width: '42%', height: '4%' }}
             />
           </>
         ) : (

@@ -1,3 +1,4 @@
+import { isInViewport } from './rules';
 import type { PlayableZoneId } from './types';
 
 export type WildlifeKind =
@@ -6,7 +7,11 @@ export type WildlifeKind =
   | 'koi'
   | 'butterfly'
   | 'snow_fox'
-  | 'snow_owl';
+  | 'snow_owl'
+  | 'fire_bird'
+  | 'fire_lizard'
+  | 'spirit_toad'
+  | 'venom_dragonfly';
 
 export interface AmbientCritter {
   id: string;
@@ -21,13 +26,13 @@ export interface AmbientCritter {
   phase: number;
   state: 'idle' | 'wander' | 'flee' | 'fly';
   stateTimer: number;
-  altitude: number; // > 0 for flying cranes / butterflies
+  altitude: number;
   accentColor: string;
   orbitRadius: number;
 }
 
 /**
- * Purely atmospheric wildlife living across Thanh Vân Châu and Huyền Băng Cốc.
+ * Purely atmospheric wildlife living across all 4 playable Lower Realm zones.
  * Completely decoupled from combat enemies so players can NEVER target or attack them.
  */
 export class AmbientWildlifeManager {
@@ -45,10 +50,10 @@ export class AmbientWildlifeManager {
     if (zoneId === 'thanh_van_chau') {
       // 1. White Spirit Cranes (Tiên Hạc) — near Hồ Sen & soaring over Thanh Vân Trấn!
       const cranes: Array<{ x: number; y: number; fly: boolean; phase: number }> = [
-        { x: 1938, y: 2292, fly: false, phase: 0.4 },
-        { x: 1836, y: 2338, fly: false, phase: 2.1 },
-        { x: 2180, y: 2020, fly: true, phase: 1.2 },
-        { x: 2340, y: 1860, fly: true, phase: 4.5 },
+        { x: 2292, y: 2856, fly: false, phase: 0.4 },
+        { x: 2188, y: 2898, fly: false, phase: 2.1 },
+        { x: 2740, y: 2490, fly: true, phase: 1.2 },
+        { x: 2940, y: 2340, fly: true, phase: 4.5 },
       ];
       cranes.forEach((c, idx) => {
         this.critters.push({
@@ -66,17 +71,17 @@ export class AmbientWildlifeManager {
           stateTimer: 4 + idx * 1.8,
           altitude: c.fly ? 58 + idx * 10 : 0,
           accentColor: '#f8fafc',
-          orbitRadius: 340,
+          orbitRadius: 360,
         });
       });
 
-      // 2. White Spirit Deer (Linh Lộc) strolling near forest edges & quiet town gardens
+      // 2. White Spirit Deer (Linh Lộc)
       const deerSpots: Array<[number, number]> = [
-        [1520, 1890],
-        [1460, 2220],
-        [2840, 1880],
-        [2790, 2240],
-        [1940, 1490],
+        [1880, 2320],
+        [1820, 2780],
+        [3520, 2340],
+        [3490, 2820],
+        [2440, 1980],
       ];
       deerSpots.forEach(([x, y], idx) => {
         this.critters.push({
@@ -98,16 +103,16 @@ export class AmbientWildlifeManager {
         });
       });
 
-      // 3. Red-White Koi Fish (Cá Chép Koi) swimming inside Hồ Sen & eastern mountain stream
+      // 3. Koi Fish inside Hồ Sen & eastern mountain stream
       const koiColors = ['#ef4444', '#fb923c', '#f8fafc', '#f43f5e', '#facc15', '#ef4444'];
       for (let i = 0; i < 4; i++) {
         this.critters.push({
           id: `tv_koi_pond_${i}`,
           kind: 'koi',
-          x: 1882 + Math.cos(i * 1.6) * 14,
-          y: 2270 + Math.sin(i * 1.6) * 6,
-          homeX: 1882,
-          homeY: 2270,
+          x: 2236 + Math.cos(i * 1.6) * 14,
+          y: 2834 + Math.sin(i * 1.6) * 6,
+          homeX: 2236,
+          homeY: 2834,
           vx: 0,
           vy: 0,
           facingLeft: false,
@@ -119,15 +124,14 @@ export class AmbientWildlifeManager {
           orbitRadius: 15,
         });
       }
-      // Stream koi near the main eastern bamboo bridge
       for (let i = 0; i < 2; i++) {
         this.critters.push({
           id: `tv_koi_stream_${i}`,
           kind: 'koi',
-          x: 3648,
-          y: 1990 + i * 120,
-          homeX: 3648,
-          homeY: 1990 + i * 120,
+          x: 4544,
+          y: 2490 + i * 130,
+          homeX: 4544,
+          homeY: 2490 + i * 130,
           vx: 0,
           vy: 0,
           facingLeft: false,
@@ -140,16 +144,16 @@ export class AmbientWildlifeManager {
         });
       }
 
-      // 4. Glowing Spirit Butterflies / Fireflies around Đào Tiên peach trees & town garden
+      // 4. Glowing Spirit Butterflies around Thanh Vân Trấn
       const butterflySpots: Array<[number, number, string]> = [
-        [1834, 1756, '#f9a8d4'],
-        [2486, 1756, '#5eead4'],
-        [1982, 2224, '#fef08a'],
-        [1742, 2248, '#f9a8d4'],
-        [2160, 2048, '#5eead4'],
-        [2346, 2354, '#fef08a'],
-        [2616, 2170, '#f472b6'],
-        [2040, 1940, '#67e8f9'],
+        [2310, 2170, '#f9a8d4'],
+        [3130, 2170, '#5eead4'],
+        [2720, 2540, '#fef08a'],
+        [2980, 2450, '#5eead4'],
+        [2460, 2740, '#fb923c'],
+        [2980, 2760, '#fef08a'],
+        [2120, 2810, '#f472b6'],
+        [2580, 2440, '#67e8f9'],
       ];
       butterflySpots.forEach(([x, y, color], idx) => {
         this.critters.push({
@@ -170,14 +174,15 @@ export class AmbientWildlifeManager {
           orbitRadius: 42,
         });
       });
-    } else {
+    } else if (zoneId === 'huyen_bang_coc') {
       // Zone 2: Huyền Băng Cốc — Snow Foxes (Tuyết Hồ) & Snow Owls (Cú Tuyết)
       const foxSpots: Array<[number, number]> = [
-        [1020, 1620],
-        [1360, 1390],
-        [1620, 1480],
-        [2180, 1280],
-        [2620, 1560],
+        [1420, 2540],
+        [1820, 2240],
+        [2180, 2380],
+        [3020, 1780],
+        [3620, 2460],
+        [4520, 2320],
       ];
       foxSpots.forEach(([x, y], idx) => {
         this.critters.push({
@@ -195,15 +200,15 @@ export class AmbientWildlifeManager {
           stateTimer: 1.2 + idx * 0.5,
           altitude: 0,
           accentColor: '#f8fafc',
-          orbitRadius: 120,
+          orbitRadius: 130,
         });
       });
 
       const owlSpots: Array<[number, number]> = [
-        [1050, 1365],
-        [1270, 1370],
-        [1960, 1085],
-        [2138, 1085],
+        [1460, 2220],
+        [1710, 2225],
+        [3040, 1525],
+        [3200, 1525],
       ];
       owlSpots.forEach(([x, y], idx) => {
         this.critters.push({
@@ -222,6 +227,125 @@ export class AmbientWildlifeManager {
           altitude: 0,
           accentColor: '#e0f2fe',
           orbitRadius: 40,
+        });
+      });
+    } else if (zoneId === 'xich_hoa_hoang_mac') {
+      // Zone 3: Xích Hỏa Hoang Mạc — Soaring Hỏa Tước (Fire Birds) & Darting Thằn Lằn Lửa (Fire Lizards)
+      const fireBirdSpots: Array<[number, number]> = [
+        [1640, 2360],
+        [2420, 2240],
+        [3260, 1880],
+        [4180, 2440],
+        [3160, 1180],
+      ];
+      fireBirdSpots.forEach(([x, y], idx) => {
+        this.critters.push({
+          id: `xh_fire_bird_${idx}`,
+          kind: 'fire_bird',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 54,
+          vy: -12,
+          facingLeft: false,
+          phase: idx * 1.5,
+          state: 'fly',
+          stateTimer: 99,
+          altitude: 56 + (idx % 3) * 12,
+          accentColor: '#fb923c',
+          orbitRadius: 340,
+        });
+      });
+
+      const lizardSpots: Array<[number, number]> = [
+        [1460, 2480],
+        [1760, 2460],
+        [2040, 2340],
+        [2480, 2560],
+        [3020, 2260],
+        [3760, 2440],
+        [4460, 2360],
+        [3120, 1660],
+      ];
+      lizardSpots.forEach(([x, y], idx) => {
+        this.critters.push({
+          id: `xh_lizard_${idx}`,
+          kind: 'fire_lizard',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 0,
+          vy: 0,
+          facingLeft: idx % 2 === 0,
+          phase: idx * 1.1,
+          state: 'idle',
+          stateTimer: 1.0 + idx * 0.4,
+          altitude: 0,
+          accentColor: '#f97316',
+          orbitRadius: 120,
+        });
+      });
+    } else {
+      // Zone 4: Vạn Độc Đầm Lầy — Hopping Cóc Linh (Spirit Toads) & Flitting Chuồn Chuồn Độc (Venom Dragonflies)
+      const toadSpots: Array<[number, number]> = [
+        [1460, 2470],
+        [1740, 2460],
+        [2080, 2360],
+        [2460, 2580],
+        [2960, 2320],
+        [3740, 2440],
+        [4440, 2380],
+        [3140, 1620],
+      ];
+      toadSpots.forEach(([x, y], idx) => {
+        this.critters.push({
+          id: `vd_toad_${idx}`,
+          kind: 'spirit_toad',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 0,
+          vy: 0,
+          facingLeft: idx % 2 === 1,
+          phase: idx * 1.3,
+          state: 'idle',
+          stateTimer: 1.2 + idx * 0.5,
+          altitude: 0,
+          accentColor: '#4ade80',
+          orbitRadius: 110,
+        });
+      });
+
+      const dragonflySpots: Array<[number, number, string]> = [
+        [1580, 2380, '#4ade80'],
+        [1780, 2480, '#c084fc'],
+        [2160, 2340, '#86efac'],
+        [2580, 2540, '#a855f7'],
+        [3160, 2400, '#4ade80'],
+        [3860, 2420, '#c084fc'],
+        [4480, 2440, '#4ade80'],
+        [3160, 1460, '#a855f7'],
+      ];
+      dragonflySpots.forEach(([x, y, color], idx) => {
+        this.critters.push({
+          id: `vd_dragonfly_${idx}`,
+          kind: 'venom_dragonfly',
+          x,
+          y,
+          homeX: x,
+          homeY: y,
+          vx: 0,
+          vy: 0,
+          facingLeft: false,
+          phase: idx * 0.9,
+          state: 'fly',
+          stateTimer: 99,
+          altitude: 18 + (idx % 3) * 6,
+          accentColor: color,
+          orbitRadius: 56,
         });
       });
     }
@@ -247,12 +371,23 @@ export class AmbientWildlifeManager {
         continue;
       }
 
-      if (c.kind === 'butterfly') {
-        const ang = time * 1.15 + c.phase * 0.35;
+      if (c.kind === 'butterfly' || c.kind === 'venom_dragonfly') {
+        const speed = c.kind === 'venom_dragonfly' ? 1.65 : 1.15;
+        const ang = time * speed + c.phase * 0.35;
         const prevX = c.x;
         c.x = c.homeX + Math.cos(ang) * c.orbitRadius * Math.cos(ang * 0.5);
         c.y = c.homeY + Math.sin(ang * 1.2) * (c.orbitRadius * 0.65);
-        c.altitude = 16 + Math.sin(time * 4.5 + c.phase) * 5;
+        c.altitude = 16 + Math.sin(time * 5.0 + c.phase) * 5;
+        c.facingLeft = c.x < prevX;
+        continue;
+      }
+
+      if (c.kind === 'fire_bird') {
+        const ang = time * 0.32 + c.phase * 0.25;
+        const prevX = c.x;
+        c.x = c.homeX + Math.cos(ang) * c.orbitRadius;
+        c.y = c.homeY + Math.sin(ang * 0.85) * (c.orbitRadius * 0.58);
+        c.altitude = 56 + Math.sin(time * 2.8 + c.phase) * 9;
         c.facingLeft = c.x < prevX;
         continue;
       }
@@ -266,11 +401,9 @@ export class AmbientWildlifeManager {
           c.altitude = 56 + Math.sin(time * 2.2 + c.phase) * 8;
           c.facingLeft = c.x < prevX;
         } else {
-          // Grounded crane gently steps near the pond, occasionally taking brief flight if startled
           const distP = Math.hypot(playerX - c.x, playerY - c.y);
           c.stateTimer -= safeDt;
           if (distP < 72) {
-            // Gently hop/glide away from player
             const ang = Math.atan2(c.y - playerY, c.x - playerX);
             c.vx = Math.cos(ang) * 56;
             c.vy = Math.sin(ang) * 56;
@@ -298,14 +431,20 @@ export class AmbientWildlifeManager {
         continue;
       }
 
-      if (c.kind === 'deer' || c.kind === 'snow_fox') {
+      if (
+        c.kind === 'deer' ||
+        c.kind === 'snow_fox' ||
+        c.kind === 'fire_lizard' ||
+        c.kind === 'spirit_toad'
+      ) {
         const distP = Math.hypot(playerX - c.x, playerY - c.y);
-        const fleeRadius = c.kind === 'deer' ? 118 : 104;
-        const fleeSpeed = c.kind === 'deer' ? 105 : 96;
+        const fleeRadius = c.kind === 'deer' ? 118 : 96;
+        const fleeSpeed =
+          c.kind === 'fire_lizard' ? 132 : c.kind === 'deer' ? 105 : c.kind === 'spirit_toad' ? 84 : 96;
 
         if (distP < fleeRadius) {
           c.state = 'flee';
-          c.stateTimer = 1.4;
+          c.stateTimer = 1.25;
           const awayAng = Math.atan2(c.y - playerY, c.x - playerX);
           c.vx = Math.cos(awayAng) * fleeSpeed;
           c.vy = Math.sin(awayAng) * fleeSpeed;
@@ -315,26 +454,27 @@ export class AmbientWildlifeManager {
             c.state = 'idle';
             c.vx = 0;
             c.vy = 0;
-            c.stateTimer = 2.0;
+            c.stateTimer = 1.8;
           } else if (c.state !== 'flee' && c.stateTimer <= 0) {
             const distHome = Math.hypot(c.homeX - c.x, c.homeY - c.y);
             if (distHome > c.orbitRadius) {
               const backAng = Math.atan2(c.homeY - c.y, c.homeX - c.x);
               c.state = 'wander';
-              c.vx = Math.cos(backAng) * 34;
-              c.vy = Math.sin(backAng) * 34;
-              c.stateTimer = 2.5;
+              c.vx = Math.cos(backAng) * 38;
+              c.vy = Math.sin(backAng) * 38;
+              c.stateTimer = 2.2;
             } else if (c.state === 'idle') {
               const wanderAng = (c.phase * 1.7) % (Math.PI * 2);
+              const spd = c.kind === 'fire_lizard' ? 54 : 30;
               c.state = 'wander';
-              c.vx = Math.cos(wanderAng) * 28;
-              c.vy = Math.sin(wanderAng) * 28;
-              c.stateTimer = 1.8;
+              c.vx = Math.cos(wanderAng) * spd;
+              c.vy = Math.sin(wanderAng) * spd;
+              c.stateTimer = c.kind === 'spirit_toad' ? 0.9 : 1.6;
             } else {
               c.state = 'idle';
               c.vx = 0;
               c.vy = 0;
-              c.stateTimer = 2.4;
+              c.stateTimer = 2.2;
             }
           }
         }
@@ -358,13 +498,19 @@ export class AmbientWildlifeManager {
   public drawWaterCritters(
     ctx: CanvasRenderingContext2D,
     time: number,
-    filter: 'pond' | 'stream' | 'all' = 'all'
+    filter: 'pond' | 'stream' | 'all' = 'all',
+    camX = 0,
+    camY = 0,
+    viewW = 99999,
+    viewH = 99999
   ): void {
     for (let i = 0; i < this.critters.length; i++) {
       const c = this.critters[i];
       if (c.kind !== 'koi') continue;
       if (filter === 'pond' && !c.id.includes('pond')) continue;
       if (filter === 'stream' && !c.id.includes('stream')) continue;
+      if (!isInViewport(c.x, c.y, camX, camY, viewW, viewH, 160)) continue;
+
       const rx = Math.round(c.x);
       const ry = Math.round(c.y);
       const wiggle = Math.sin(time * 9 + c.phase) * 1.5;
@@ -372,18 +518,15 @@ export class AmbientWildlifeManager {
       ctx.save();
       ctx.translate(rx, ry);
       if (c.facingLeft) ctx.scale(-1, 1);
-      // Soft underwater ripple ring
       ctx.strokeStyle = 'rgba(224, 242, 254, 0.35)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.ellipse(0, 1, 7 + Math.sin(time * 4 + c.phase) * 1.5, 3, 0, 0, Math.PI * 2);
       ctx.stroke();
-      // Koi body (white + crimson/orange dorsal markings)
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(-4, -2, 8, 4);
       ctx.fillStyle = c.accentColor;
       ctx.fillRect(-2, -2, 5, 3);
-      // Wagging tail fin
       ctx.fillStyle = c.accentColor;
       ctx.fillRect(-7, Math.round(-1 + wiggle), 3, 2);
       ctx.restore();
@@ -395,7 +538,6 @@ export class AmbientWildlifeManager {
     const ry = Math.round(c.y);
 
     if (c.kind === 'crane') {
-      // Ground shadow
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.beginPath();
       ctx.ellipse(rx, ry + 2, 8, 3.5, 0, 0, Math.PI * 2);
@@ -406,19 +548,15 @@ export class AmbientWildlifeManager {
       ctx.save();
       ctx.translate(rx, ry + yOff);
       if (c.facingLeft) ctx.scale(-1, 1);
-      // Slender dark legs
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(-2, -6, 1, 7);
       ctx.fillRect(2, -6, 1, 7);
-      // Graceful white crane body + black tail tip
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-7, -11, 4, 4);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(-5, -13, 11, 7);
-      // Wing accent
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(-4, Math.round(-13 - wingFlap), 8, 4);
-      // Slender S-neck, red crown & golden beak
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(4, -20, 3, 9);
       ctx.fillStyle = '#ef4444';
@@ -440,24 +578,19 @@ export class AmbientWildlifeManager {
       ctx.save();
       ctx.translate(rx, ry);
       if (c.facingLeft) ctx.scale(-1, 1);
-      // Legs
       ctx.fillStyle = '#cbd5e1';
       ctx.fillRect(Math.round(-6 + stride), -6, 2, 7);
       ctx.fillRect(Math.round(-2 - stride), -6, 2, 7);
       ctx.fillRect(Math.round(3 + stride), -6, 2, 7);
       ctx.fillRect(Math.round(6 - stride), -6, 2, 7);
-      // Luminous white Spirit Deer body
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(-8, -14, 16, 9);
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(-7, -13, 14, 7);
-      // Soft jade spirit sheen on flank
       ctx.fillStyle = '#ccfbf1';
       ctx.fillRect(-4, -12, 8, 3);
-      // Tail
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(-9, -13, 2, 3);
-      // Neck, head & golden antlers!
       ctx.fillStyle = '#f8fafc';
       ctx.fillRect(5, -20, 4, 8);
       ctx.fillRect(6, -21, 6, 4);
@@ -482,12 +615,10 @@ export class AmbientWildlifeManager {
       ctx.save();
       ctx.translate(rx, Math.round(ry - hop));
       if (c.facingLeft) ctx.scale(-1, 1);
-      // Fluffy snow fox tail
       ctx.fillStyle = '#bae6fd';
       ctx.fillRect(-10, -8, 6, 4);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-9, -7, 4, 2);
-      // Body & paws
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(-5, -8, 10, 6);
       ctx.fillStyle = '#ffffff';
@@ -495,7 +626,6 @@ export class AmbientWildlifeManager {
       ctx.fillStyle = '#94a3b8';
       ctx.fillRect(-4, -2, 2, 3);
       ctx.fillRect(3, -2, 2, 3);
-      // Pointy ears & snout
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(4, -11, 5, 5);
       ctx.fillRect(4, -13, 2, 2);
@@ -524,23 +654,92 @@ export class AmbientWildlifeManager {
       ctx.fillStyle = '#cbd5e1';
       ctx.fillRect(-4, -8, 3, 5);
       ctx.fillRect(1, -8, 3, 5);
-      // Golden owl eyes & beak
       ctx.fillStyle = '#facc15';
       ctx.fillRect(-3, -11, 2, 2);
       ctx.fillRect(1, -11, 2, 2);
       ctx.fillStyle = '#f97316';
       ctx.fillRect(-1, -9, 2, 2);
       ctx.restore();
+      return;
+    }
+
+    if (c.kind === 'fire_lizard') {
+      // Tiny glowing crimson-orange Fire Lizard (Thằn Lằn Lửa) darting over desert sand
+      const moving = Math.hypot(c.vx, c.vy) > 4;
+      const wiggle = moving ? Math.sin(time * 22 + c.phase) * 2 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.24)';
+      ctx.beginPath();
+      ctx.ellipse(rx, ry + 2, 8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(rx, ry);
+      if (c.facingLeft) ctx.scale(-1, 1);
+      // Glowing flame-tip tail
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-10, Math.round(-4 + wiggle), 6, 3);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-12, Math.round(-5 + wiggle), 3, 3);
+      // Body & legs
+      ctx.fillStyle = '#7c2d12';
+      ctx.fillRect(-5, -6, 10, 5);
+      ctx.fillStyle = '#f97316';
+      ctx.fillRect(-4, -5, 8, 3);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-2, -5, 4, 1);
+      // Head & tiny bright eye
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(4, -7, 5, 4);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(7, -6, 1, 1);
+      ctx.restore();
+      return;
+    }
+
+    if (c.kind === 'spirit_toad') {
+      // Glowing emerald Spirit Toad (Cóc Linh) hopping near poison shorelines
+      const moving = Math.hypot(c.vx, c.vy) > 4;
+      const hop = moving ? Math.abs(Math.sin(time * 10 + c.phase)) * 7 : 0;
+      ctx.fillStyle = 'rgba(0,0,0,0.26)';
+      ctx.beginPath();
+      ctx.ellipse(rx, ry + 2, 8, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(rx, Math.round(ry - hop));
+      if (c.facingLeft) ctx.scale(-1, 1);
+      ctx.fillStyle = '#064e3b';
+      ctx.fillRect(-6, -8, 12, 8);
+      ctx.fillStyle = '#16a34a';
+      ctx.fillRect(-5, -7, 10, 6);
+      // Bioluminescent dorsal spots
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(-3, -6, 3, 2);
+      ctx.fillRect(1, -5, 2, 2);
+      // Bulging golden toad eyes
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(2, -10, 3, 3);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(3, -9, 1, 1);
+      ctx.restore();
     }
   }
 
-  public drawSkyCritters(ctx: CanvasRenderingContext2D, time: number): void {
+  public drawSkyCritters(
+    ctx: CanvasRenderingContext2D,
+    time: number,
+    camX = 0,
+    camY = 0,
+    viewW = 99999,
+    viewH = 99999
+  ): void {
     for (let i = 0; i < this.critters.length; i++) {
       const c = this.critters[i];
+      if (!isInViewport(c.x, c.y, camX, camY, viewW, viewH, 240)) continue;
+
       if (c.kind === 'crane' && c.state === 'fly') {
         const rx = Math.round(c.x);
         const ry = Math.round(c.y);
-        // Distant shadow on the ground beneath the soaring crane!
         ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
         ctx.beginPath();
         ctx.ellipse(rx, ry + 12, 12, 5, 0, 0, Math.PI * 2);
@@ -550,7 +749,6 @@ export class AmbientWildlifeManager {
         ctx.save();
         ctx.translate(rx, Math.round(ry - c.altitude));
         if (c.facingLeft) ctx.scale(-1, 1);
-        // Spread white wings with ink-black feather tips
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(-10, -2, 18, 4);
         ctx.fillRect(-5, Math.round(-8 - wingBeat), 8, Math.max(4, Math.round(7 + wingBeat)));
@@ -563,10 +761,37 @@ export class AmbientWildlifeManager {
         ctx.fillStyle = '#facc15';
         ctx.fillRect(8, -2, 4, 2);
         ctx.restore();
-      } else if (c.kind === 'butterfly') {
+      } else if (c.kind === 'fire_bird') {
+        // Soaring Hỏa Tước (Fire Bird) with flaming orange-gold tail plumes!
+        const rx = Math.round(c.x);
+        const ry = Math.round(c.y);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+        ctx.beginPath();
+        ctx.ellipse(rx, ry + 12, 11, 4.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const wingBeat = Math.sin(time * 9.5 + c.phase) * 6;
+        ctx.save();
+        ctx.translate(rx, Math.round(ry - c.altitude));
+        if (c.facingLeft) ctx.scale(-1, 1);
+        // Trailing golden flame tail
+        ctx.fillStyle = '#f97316';
+        ctx.fillRect(-15, -1, 8, 3);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(-19, 0, 5, 2);
+        // Fiery wings & body
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-7, -2, 14, 4);
+        ctx.fillStyle = '#fb923c';
+        ctx.fillRect(-4, Math.round(-8 - wingBeat), 7, Math.max(4, Math.round(7 + wingBeat)));
+        ctx.fillRect(-3, Math.round(2), 6, Math.max(3, Math.round(6 - wingBeat * 0.6)));
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(6, -2, 4, 2);
+        ctx.restore();
+      } else if (c.kind === 'butterfly' || c.kind === 'venom_dragonfly') {
         const rx = Math.round(c.x);
         const ry = Math.round(c.y - c.altitude);
-        const flutter = Math.abs(Math.sin(time * 16 + c.phase));
+        const flutter = Math.abs(Math.sin(time * (c.kind === 'venom_dragonfly' ? 26 : 16) + c.phase));
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = c.accentColor;
@@ -575,11 +800,11 @@ export class AmbientWildlifeManager {
         ctx.arc(rx, ry, 5, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 0.95;
-        const wingW = Math.max(1, Math.round(2 + flutter * 2));
-        ctx.fillRect(rx - wingW, ry - 2, wingW, 3);
-        ctx.fillRect(rx + 1, ry - 2, wingW, 3);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(rx, ry - 1, 1, 2);
+        const wingW = Math.max(1, Math.round(2 + flutter * (c.kind === 'venom_dragonfly' ? 4 : 2)));
+        ctx.fillRect(rx - wingW, ry - 2, wingW, 2);
+        ctx.fillRect(rx + 1, ry - 2, wingW, 2);
+        ctx.fillStyle = c.kind === 'venom_dragonfly' ? '#bbf7d0' : '#ffffff';
+        ctx.fillRect(rx, ry - 1, 1, c.kind === 'venom_dragonfly' ? 4 : 2);
         ctx.restore();
       }
     }

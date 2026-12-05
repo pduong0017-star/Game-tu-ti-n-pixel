@@ -4,7 +4,9 @@ import { NetworkManager } from './networkManager';
 import {
   canAttackRemotePlayer,
   canBreakthrough,
+  canGatherResource,
   computeHazardEvadeVector,
+  computeRollingDps,
   createDefaultSave,
   createInitialQuests,
   findAutoAimTarget,
@@ -14,6 +16,7 @@ import {
   getSectConfig,
   getSectSkillMeta,
   getUpgradeCost,
+  isInViewport,
   isPointInTelegraph,
   isSkillUnlocked,
   mapPointerDeltaToLocal,
@@ -45,6 +48,9 @@ import {
   PLAZA_CENTER,
   resolveFlyingPropCollisions,
   resolvePropCollisions,
+  TILE_LAVA,
+  TILE_POISON_WATER,
+  TILE_SIZE,
   WORLD_HEIGHT,
   WORLD_WIDTH,
 } from './worldMap';
@@ -53,16 +59,19 @@ import {
   IMMORTAL_ISLANDS,
   LOWER_REALM_ZONES,
   THANH_VAN_CONFIG,
+  VAN_DOC_CONFIG,
+  XICH_HOA_CONFIG,
 } from './zoneConfig';
 
-test('expanded 4800x3616 Thanh Vân Châu classifies Bến Linh Chu, Thanh Vân Trấn, Rừng Trúc, and Cổ Kiếm Đàn accurately', () => {
+test('expanded 6000x4500 Thanh Vân Châu classifies Bến Linh Chu, Thanh Vân Trấn, Rừng Trúc, and Cổ Kiếm Đàn accurately', () => {
   const map = getWorldMap('thanh_van_chau');
-  assert.equal(WORLD_WIDTH, 4800);
-  assert.equal(WORLD_HEIGHT, 3616);
-  assert.equal(map.width, 4800);
-  assert.equal(map.height, 3616);
+  assert.equal(WORLD_WIDTH, 6000);
+  assert.equal(WORLD_HEIGHT, 4500);
+  assert.equal(map.width, 6000);
+  assert.equal(map.height, 4500);
   assert.equal(map.decals.length, map.tiles.length);
-  assert.ok(map.props.length > 60);
+  assert.ok(map.props.length > 90);
+  assert.ok(map.resources.length >= 16);
 
   const dock = getRegionAt(THANH_VAN_CONFIG.dockPosition.x, THANH_VAN_CONFIG.dockPosition.y, 'thanh_van_chau');
   assert.equal(dock.id, 'ben_linh_chu');
@@ -72,7 +81,7 @@ test('expanded 4800x3616 Thanh Vân Châu classifies Bến Linh Chu, Thanh Vân 
   assert.equal(town.id, 'thanh_van_tran');
   assert.equal(town.isSafeZone, true);
 
-  const bamboo = getRegionAt(3560, 2100, 'thanh_van_chau');
+  const bamboo = getRegionAt(4480, 2600, 'thanh_van_chau');
   assert.equal(bamboo.id, 'rung_truc');
   assert.equal(bamboo.isSafeZone, false);
 
@@ -81,25 +90,28 @@ test('expanded 4800x3616 Thanh Vân Châu classifies Bến Linh Chu, Thanh Vân 
   assert.equal(altar.isSafeZone, false);
 });
 
-test('Zone 2 Huyền Băng Cốc and World Map config expose 7 Lower Realm zones, Immortal Islands, and valid snow map regions', () => {
+test('Zones 1-4 (6000x4500) and World Map config expose 7 Lower Realm zones with 4 unlocked, Immortal Islands, and valid regions', () => {
   assert.equal(LOWER_REALM_ZONES.length, 7);
-  assert.equal(LOWER_REALM_ZONES.filter((z) => z.unlocked).length, 2);
+  assert.equal(LOWER_REALM_ZONES.filter((z) => z.unlocked).length, 4);
   assert.equal(LOWER_REALM_ZONES[0].id, 'thanh_van_chau');
   assert.equal(LOWER_REALM_ZONES[1].id, 'huyen_bang_coc');
+  assert.equal(LOWER_REALM_ZONES[2].id, 'xich_hoa_hoang_mac');
+  assert.equal(LOWER_REALM_ZONES[3].id, 'van_doc_dam_lay');
   assert.equal(LOWER_REALM_ZONES[6].id, 'dang_tien_dai');
   assert.ok(IMMORTAL_ISLANDS.length >= 5);
 
   const iceMap = getWorldMap('huyen_bang_coc');
-  assert.equal(iceMap.width, 3840);
-  assert.equal(iceMap.height, 2880);
+  assert.equal(iceMap.width, 6000);
+  assert.equal(iceMap.height, 4500);
   assert.ok(iceMap.props.some((p) => p.kind === 'spirit_ship'));
   assert.ok(iceMap.props.some((p) => p.kind === 'ice_crystal_large'));
+  assert.ok(iceMap.resources.length >= 16);
 
   const dock = getRegionAt(HUYEN_BANG_CONFIG.dockPosition.x, HUYEN_BANG_CONFIG.dockPosition.y, 'huyen_bang_coc');
   assert.equal(dock.id, 'tuyet_cang');
   assert.equal(dock.isSafeZone, true);
 
-  const snowfield = getRegionAt(2680, 1620, 'huyen_bang_coc');
+  const snowfield = getRegionAt(4200, 2500, 'huyen_bang_coc');
   assert.equal(snowfield.id, 'bang_lam');
   assert.equal(snowfield.isSafeZone, false);
 
@@ -607,6 +619,118 @@ test('5 cultivation systems: Dharma Avatar, Bagua Formation, Golden Bell, Aerial
   assert.equal(getTribulationStrikeCount(2), 5);
   assert.equal(getTribulationStrikeCount(3), 5);
 });
+
+test('viewport culling, rolling DPS calculation, and gatherable resource rules are exact', () => {
+  assert.equal(isInViewport(500, 300, 100, 100, 844, 390, 250), true);
+  assert.equal(isInViewport(1150, 300, 100, 100, 844, 390, 250), true); // inside +250 margin
+  assert.equal(isInViewport(1300, 300, 100, 100, 844, 390, 250), false); // outside margin
+  assert.equal(isInViewport(-200, 300, 100, 100, 844, 390, 250), false);
+
+  const dps = computeRollingDps(
+    [
+      { time: 1.0, damage: 100 },
+      { time: 10.0, damage: 50 },
+      { time: 11.0, damage: 70 },
+      { time: 12.0, damage: 80 },
+    ],
+    12.0,
+    5.0
+  );
+  // First hit at t=1.0 is outside [7.0, 12.0]; active window hits = 50+70+80=200 over span 2.0s => 100 DPS
+  assert.equal(dps.hitCount, 3);
+  assert.equal(dps.totalDamage, 200);
+  assert.equal(dps.currentDps, 100);
+
+  assert.equal(canGatherResource(100, 100, 140, 120, 0), true);
+  assert.equal(canGatherResource(100, 100, 140, 120, 12), false); // respawning
+  assert.equal(canGatherResource(100, 100, 300, 100, 0), false); // too far
+});
+
+test('Zone 1 Tứ Đại Các, Plaza Tụ Linh Trận, Thạch Bi DPS, Kiếm Trủng, Động Phủ, and field resources exist', () => {
+  const z1 = getWorldMap('thanh_van_chau');
+  for (const kind of [
+    'pavilion_alchemy',
+    'alchemy_cauldron',
+    'forge_hall',
+    'forge_furnace',
+    'weapon_rack',
+    'pagoda_library_3f',
+    'market_stall',
+    'dps_stele',
+    'sword_tomb_cluster',
+    'cave_abode',
+  ] as const) {
+    assert.ok(z1.props.some((p) => p.kind === kind), `Zone 1 should contain ${kind}`);
+  }
+  assert.ok(THANH_VAN_CONFIG.plazaFormationCenter, 'Zone 1 should define Plaza Tụ Linh Trận');
+  assert.ok(THANH_VAN_CONFIG.dpsStelePosition, 'Zone 1 should define Thạch Bi Thí Luyện position');
+  assert.ok(z1.resources.some((r) => r.kind === 'spirit_herb_node'));
+  assert.ok(z1.resources.some((r) => r.kind === 'spirit_ore_node'));
+});
+
+test('Zone 3 Xích Hỏa Hoang Mạc and Zone 4 Vạn Độc Đầm Lầy feature 6000x4500 maps, lava/poison terrain, bosses, wildlife, and bots', () => {
+  // Zone 3: Xích Hỏa Hoang Mạc
+  const z3 = getWorldMap('xich_hoa_hoang_mac');
+  assert.equal(z3.width, 6000);
+  assert.equal(z3.height, 4500);
+  assert.ok(z3.resources.length >= 16);
+  for (const kind of ['fire_temple', 'fire_pillar', 'desert_ruin', 'qi_cactus', 'scorched_tree', 'spirit_ship'] as const) {
+    assert.ok(z3.props.some((p) => p.kind === kind), `Zone 3 should contain ${kind}`);
+  }
+  const lavaIdx = z3.tiles.findIndex((t) => t === TILE_LAVA);
+  assert.ok(lavaIdx >= 0, 'Zone 3 should contain animated lava river tiles');
+  const lavaX = (lavaIdx % z3.cols) * TILE_SIZE + 16;
+  const lavaY = Math.floor(lavaIdx / z3.cols) * TILE_SIZE + 16;
+  assert.equal(isPointBlockedByTerrain(lavaX, lavaY, z3), true, 'lava blocks walking on foot');
+  assert.equal(isPointBlockedByFlightTerrain(lavaX, lavaY, z3), false, 'Ngự Kiếm Phi Hành glides over lava');
+
+  assert.equal(getEnemyArchetype('fire_lion'), 'melee');
+  assert.equal(getEnemyArchetype('lava_mage'), 'ranged');
+  assert.equal(getEnemyArchetype('fire_qilin_boss'), 'boss');
+  assert.ok(XICH_HOA_CONFIG.monsterSpawns.some((s) => s.kind === 'fire_lion'));
+  assert.ok(XICH_HOA_CONFIG.monsterSpawns.some((s) => s.kind === 'lava_mage'));
+
+  // Zone 4: Vạn Độc Đầm Lầy
+  const z4 = getWorldMap('van_doc_dam_lay');
+  assert.equal(z4.width, 6000);
+  assert.equal(z4.height, 4500);
+  assert.ok(z4.resources.length >= 16);
+  for (const kind of ['venom_hall', 'glowing_mushroom', 'weeping_willow', 'marsh_roots', 'spirit_ship'] as const) {
+    assert.ok(z4.props.some((p) => p.kind === kind), `Zone 4 should contain ${kind}`);
+  }
+  const poisonIdx = z4.tiles.findIndex((t) => t === TILE_POISON_WATER);
+  assert.ok(poisonIdx >= 0, 'Zone 4 should contain bubbling poison lake tiles');
+  const poisonX = (poisonIdx % z4.cols) * TILE_SIZE + 16;
+  const poisonY = Math.floor(poisonIdx / z4.cols) * TILE_SIZE + 16;
+  assert.equal(isPointBlockedByTerrain(poisonX, poisonY, z4), true, 'poison lake blocks walking on foot');
+  assert.equal(isPointBlockedByFlightTerrain(poisonX, poisonY, z4), false, 'Ngự Kiếm Phi Hành glides over poison lakes');
+
+  assert.equal(getEnemyArchetype('venom_spider'), 'melee');
+  assert.equal(getEnemyArchetype('carnivore_flower'), 'ranged');
+  assert.equal(getEnemyArchetype('poison_serpent_boss'), 'boss');
+  assert.ok(VAN_DOC_CONFIG.monsterSpawns.some((s) => s.kind === 'venom_spider'));
+  assert.ok(VAN_DOC_CONFIG.monsterSpawns.some((s) => s.kind === 'carnivore_flower'));
+
+  // Wildlife & NetworkManager support Zones 3 & 4
+  const wildlife = new AmbientWildlifeManager('xich_hoa_hoang_mac');
+  const z3Kinds = new Set(wildlife.critters.map((c) => c.kind));
+  assert.equal(z3Kinds.has('fire_bird'), true);
+  assert.equal(z3Kinds.has('fire_lizard'), true);
+
+  wildlife.loadZone('van_doc_dam_lay');
+  const z4Kinds = new Set(wildlife.critters.map((c) => c.kind));
+  assert.equal(z4Kinds.has('spirit_toad'), true);
+  assert.equal(z4Kinds.has('venom_dragonfly'), true);
+
+  const net = new NetworkManager();
+  net.connect('local_player', 'Thanh Phong');
+  net.switchZone('xich_hoa_hoang_mac');
+  assert.equal(net.getRemotePlayers().length, 7);
+  net.switchZone('van_doc_dam_lay');
+  assert.equal(net.getRemotePlayers().length, 7);
+  net.disconnect();
+});
+
 
 
 

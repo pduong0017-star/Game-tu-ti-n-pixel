@@ -248,8 +248,11 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
           )}
 
-          {/* Active Cultivation Buff Indicators (Dharma Avatar / Bagua Formation / Golden Bell) */}
-          {(hud.domainActive || hud.activeFormationMode || hud.goldenBellTimer > 0.05) && (
+          {/* Active Cultivation Buff Indicators (Dharma Avatar / Bagua Formation / Golden Bell / Plaza Array) */}
+          {(hud.domainActive ||
+            hud.activeFormationMode ||
+            hud.goldenBellTimer > 0.05 ||
+            (hud.inPlazaFormation && hud.isMeditating)) && (
             <div className="flex flex-wrap items-center justify-center gap-1">
               {hud.domainActive && (
                 <div
@@ -281,6 +284,43 @@ export const GameHud: React.FC<GameHudProps> = ({
                   ✦ Kim Quang Hộ Thể ({hud.goldenBellTimer.toFixed(1)}s)
                 </div>
               )}
+              {hud.inPlazaFormation && hud.isMeditating && (
+                <div
+                  data-testid="buff-plaza-formation"
+                  className="px-2 py-[1px] rounded bg-[#072320]/90 border border-teal-300/70 text-[9px] text-teal-200 font-bold"
+                >
+                  ✦ Tụ Linh Quảng Trường x1.6
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Compact Live Thạch Bi Thí Luyện DPS Meter */}
+          {hud.dpsMeter?.active && (
+            <div
+              data-testid="dps-meter"
+              className="px-2.5 py-1 rounded-md bg-[#060f1e]/92 border border-sky-400/65 flex items-center gap-2.5 text-[10px]"
+            >
+              <div className="flex flex-col leading-tight">
+                <span className="text-[8px] font-bold uppercase tracking-wider text-sky-300">
+                  Thạch Bi · DPS
+                </span>
+                <span
+                  data-testid="dps-value"
+                  className="font-mono text-xs sm:text-sm font-extrabold text-amber-300 tabular-nums"
+                >
+                  {hud.dpsMeter.currentDps} /s
+                </span>
+              </div>
+              <div className="h-5 w-px bg-slate-700/80" />
+              <div className="flex flex-col leading-tight font-mono text-[9px] text-slate-200 tabular-nums">
+                <span>
+                  Đỉnh: <strong className="text-sky-200">{hud.dpsMeter.peakDps}</strong>
+                </span>
+                <span>
+                  Tổng: <strong className="text-teal-200">{hud.dpsMeter.totalDamage}</strong>
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -349,9 +389,32 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
       </div>
 
+      {/* RESOURCE GATHERING PROGRESS BAR (~1s channel) */}
+      {hud.gatherProgress > 0 && (
+        <div
+          data-testid="gather-progress"
+          className="pointer-events-none fixed inset-x-0 bottom-[18%] sm:bottom-[15%] flex justify-center px-4"
+        >
+          <div className="w-[196px] sm:w-[228px] px-3 py-1.5 rounded-lg bg-[#06121b]/94 border border-emerald-300/75">
+            <div className="flex items-center justify-between text-[10px] font-bold text-emerald-200 mb-1">
+              <span className="truncate">Thu thập: {hud.gatheringName ?? 'Linh Vật'}</span>
+              <span className="font-mono tabular-nums text-amber-200">
+                {Math.round(hud.gatherProgress * 100)}%
+              </span>
+            </div>
+            <div className="h-2 rounded-sm bg-[#0b2220] border border-emerald-500/45 overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-300"
+                style={{ width: `${Math.round(hud.gatherProgress * 100)}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* CENTER TRANSIENT BANNER */}
       {hud.bannerTitle && (
-        <div className="pointer-events-none fixed inset-x-0 top-[13%] sm:top-[15%] flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 top-[21%] sm:top-[22%] flex justify-center px-4">
           <div className={`px-3.5 py-1 rounded-lg bg-[#060c18]/92 border text-center max-w-[300px] sm:max-w-[380px] ${bannerCls}`}>
             <div className="font-display text-xs sm:text-base font-extrabold tracking-wide">
               {hud.bannerTitle}
